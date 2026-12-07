@@ -277,7 +277,7 @@ describe("diagnostics", function()
 		assert.is_true(mock.frames_until_idle())
 		ns.lastError = { where = "run", error = "Testchar broke it" }
 		local text = ns.diagnosticsText()
-		assert.is_truthy(text:find("selftest.version = 0.2.0", 1, true))
+		assert.is_truthy(text:find("selftest.version = " .. ns.VERSION, 1, true))
 		assert.is_truthy(text:find("settings.redact = true", 1, true))
 		assert.is_truthy(text:find("lastRun.counts.ok = 1", 1, true))
 		assert.is_nil(text:find("SECRETCODE", 1, true))

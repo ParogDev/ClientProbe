@@ -6,7 +6,7 @@ local ADDON, ns = ...
 
 local QueueFile, Sandbox, Redact = ns.QueueFile, ns.Sandbox, ns.Redact
 
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.3.0"
 ns.FORMAT = 1
 ns.MAX_RUNS = 5
 ns.MAX_RUNS_BYTES = 1048576
@@ -404,6 +404,13 @@ function ns.view()
 			run = last,
 			lastError = ns.lastError,
 		},
+		actions = {
+			state = state,
+			q = queue.q,
+			inCombat = InCombatLockdown() == true,
+			secretOn = ns.Actions.secretOn(),
+			unsaved = ranHere,
+		},
 	}
 end
 
@@ -443,11 +450,12 @@ local function show()
 		end
 	end
 	for _, a in ipairs(q.actions) do
+		local args, why = ns.Actions.validate(a)
 		say(
 			"Action request "
 				.. plain(a.action)
 				.. (a.reason and (': "' .. plain(a.reason) .. '"') or "")
-				.. " (actions arrive in a later version)"
+				.. (args and " (a button on the panel)" or (" (refused: " .. why .. ")"))
 		)
 	end
 end
@@ -531,6 +539,16 @@ function ns.diagnosticsText()
 end
 ns.guard = guard
 
+-- An action button was clicked. The one entry point from the panel into Actions.perform: one click, one action.
+function ns.action(name, args)
+	local line = ns.Actions.perform(name, args)
+	if line then
+		say(plain(line))
+	end
+	ns.changed()
+	return line
+end
+
 COMMANDS.run = ns.approve
 COMMANDS.discard = ns.discard
 COMMANDS.stop = ns.stop
@@ -569,6 +587,10 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")
+-- The action buttons follow combat (reload and open-panel are disabled in it) and the secret test CVar.
+frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("CVAR_UPDATE")
 frame:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" and arg1 == ADDON then
 		ns.loadedAt = now()
@@ -589,6 +611,12 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 			if queue.state == "approved" then
 				guard("run", ns.startRun, queue.approval)
 			end
+		end
+	elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+		ns.changed()
+	elseif event == "CVAR_UPDATE" then
+		if arg1 == ns.Actions.SECRET_CVAR then
+			ns.changed()
 		end
 	elseif event == "PLAYER_LOGOUT" then
 		guard("snapshot", ns.snapshot)

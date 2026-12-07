@@ -22,6 +22,7 @@ else
 	read_globals = {
 		"CreateFrame", "C_AddOns", "C_CVar", "C_Item", "C_Spell", "C_Secrets", "GetBuildInfo", "WOW_PROJECT_ID",
 		"date", "GetTime", "debugprofilestop", "issecretvalue", "issecrettable", "UIParent", "CopyToClipboard",
+		"C_UI", "Screenshot", "InCombatLockdown",
 	}
 end
 read_globals[#read_globals + 1] = "DEFAULT_CHAT_FRAME"
