@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+Allowlist: unchanged. Action menu: new. `reload`, `secret-test`, `screenshot` and `open-panel` are the only actions, each one click on the panel.
+
+- The panel always has three buttons: "Reload the UI" ("Save results (reloads the UI)" after a run), secret test mode on or off, and "Take a screenshot". Reload is disabled in combat.
+- A queue's action requests become buttons once you click Run. The addon writes each label; the queue adds only its reason as quoted text. An unknown action or a wrong argument shows a red line on that row and runs nothing.
+- `open-panel` opens one panel from a fixed list (Character, bags, World Map, Friends, Quest Log, Professions, Guild, Achievements), out of combat only.
+- Secret test mode writes `addonChatRestrictionsForced` and nothing else. If the client refuses the write, the panel shows the `/console` line to type instead.
+
 ## 0.2.0
 
 Allowlist: unchanged. Action menu: none yet; action requests are listed on the panel but never run.

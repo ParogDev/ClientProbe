@@ -74,9 +74,22 @@ ns.queue = {
 | `delay` | Extra seconds before the first probe, 0 to 30. |
 | `preload` | `items` and `spells`, lists of ids. The addon asks the client for their data and waits up to 5 s. |
 | `probes` | Required, at most 50. Each has `id` (unique), `label` (at most 80 characters, plain words) and `code` (at most 8 KiB). The chunk's `return` values are the result. |
-| `actions` | Accepted and shown, but nothing runs them yet. The action menu comes in a later version. |
+| `actions` | At most 5 requests for buttons from the action menu below. Each is `{ action = "<name>", args = { ... }, reason = "<one line, at most 120 characters>" }`. |
 
 The player approves the canonical text of a queue: probe ids, labels and code, plus action requests. If you send the same probes again with a new `id`, they run without a new approval.
+
+## The action menu
+
+An action request puts a button on the panel. It never runs by itself: the player clicks it, and one click does one thing. The addon writes the button's label. Your `reason` is shown beside it as quoted text. Buttons unlock once the player has clicked Run on the queue.
+
+| `action` | `args` | The button |
+|---|---|---|
+| `reload` | none | "Reload the UI", or "Save results (reloads the UI)" after a run. Disabled in combat. |
+| `secret-test` | `on = true` or `on = false` | Turns secret test mode (`addonChatRestrictionsForced`) on or off, so probes see what they would in an instance. |
+| `screenshot` | none | Takes one screenshot into `<WoW>\_forever_\Screenshots\`. |
+| `open-panel` | `panel = "character"`, `"bags"`, `"map"`, `"friends"`, `"quests"`, `"professions"`, `"guild"` or `"achievements"` | Opens that Blizzard panel. Disabled in combat. |
+
+The panel always shows Reload, secret test mode and Screenshot, so ask for those only when you want to say why. An unknown action or a wrong argument does not refuse the queue: that request's row says what is wrong, and nothing else changes.
 
 ## What a probe can call
 
