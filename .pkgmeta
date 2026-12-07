@@ -6,6 +6,8 @@ manual-changelog:
   markup-type: markdown
 
 # LLM.md ships in the zip on purpose: it is where an assistant looking at the addon folder finds the protocol.
+# cprobe.py ships too, next to it: LLM.md tells the assistant to run its lint on Queue.lua before every reload, and
+# an assistant working from an installed copy has only the addon folder. It is plain-text Python, never run by the game.
 ignore:
   - tests
   - tools

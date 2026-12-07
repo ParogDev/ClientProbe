@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Allowlist: unchanged. Action menu: unchanged.
+
+- `cprobe.py` ships in the addon folder. `cprobe.py lint` fails when `Queue.lua` holds anything but `local _, ns = ...` and one `ns.queue = { ... }` table literal, and checks the queue's limits. `cprobe.py read` prints the results file as JSON by queue id. Neither runs Lua. `LLM.md` tells assistants to use both.
+- CI checks the allowlist against the client's current API lists on every pull request and weekly.
+
 ## 0.1.1
 
 Allowlist: 4151 down to 3130 names. Functions the client's API docs don't describe are dropped unless they are on a short reviewed list. That closes an escape through `GetGlobalEnvironment`, which returned the real global table. The denylist now also covers frame lookups and frame metatables, `C_AddOns.GetAddOnLocalTable`, `GetCurrentEnvironment`, functions that return other people's names or private text, and `C_Commentator.GetOrCreateSeries`.
