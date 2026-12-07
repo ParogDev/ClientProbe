@@ -48,6 +48,8 @@ Limits you should know about:
 - A probe with an endless loop freezes the client. Lua in the client has no way to interrupt it. You would have to close the game, and the queue then asks for approval again. If an approved queue freezes, empty `Queue.lua` or disable the addon at character select.
 - `Queue.lua` is an addon file. Anything written outside its one table runs with the addon's rights before you see it. The approval step protects you from a tricked assistant. It does not protect you from a program that writes arbitrary files into your AddOns folder.
 - Redaction hides names it can find when the run starts: yours, your realm and guild, your target, focus, mouseover, party and raid. A name a probe reads from somewhere else, such as an item's crafter, is not hidden.
+- Redaction catches accidents, not a hostile probe. Code that returns `name:upper()` or the name's bytes gets past it. That is one more reason to read the code before you approve it.
+- Functions that return other people's names or private text (guild roster, mail, macros, tickets, Discord identity) are blocked outright, because redaction alone would not hold.
 
 ## Results
 

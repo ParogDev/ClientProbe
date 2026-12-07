@@ -87,7 +87,8 @@ describe("sandbox", function()
 		expectBlocked("return _G.print('x')", "_G.print")
 		_G.ClientProbeDB = { secret = 1 }
 		expectBlocked("return ClientProbeDB.secret()", "ClientProbeDB.secret")
-		expectBlocked("return ClientProbe.db()", "ClientProbe.db")
+		assert.is_nil(_G.ClientProbe) -- the namespace is not a global
+		expectBlocked("return GetGlobalEnvironment().loadstring('return 1')", "GetGlobalEnvironment")
 		expectBlocked("return UIParent:Hide()", "UIParent.Hide")
 	end)
 
@@ -158,6 +159,41 @@ describe("sandbox", function()
 		assert.are.equal("ok", rec.status)
 		assert.are.same({ false }, rec.values)
 		assert.truthy(rec.problems[1]:find("C_ChatInfo.SendChatMessage", 1, true))
+	end)
+
+	it("blocks the escapes found in the security review", function()
+		expectBlocked("return GetGlobalEnvironment()", "GetGlobalEnvironment")
+		expectBlocked("return GetCurrentEnvironment()", "GetCurrentEnvironment")
+		expectBlocked("return GetClickFrame('StaticPopup1Button1'):Click()", "GetClickFrame")
+		expectBlocked("return GetFrameMetatable().__index", "GetFrameMetatable")
+		expectBlocked("return C_AddOns.GetAddOnLocalTable('ClientProbe')", "C_AddOns.GetAddOnLocalTable")
+		expectBlocked("return GetGuildRosterInfo(1)", "GetGuildRosterInfo")
+		expectBlocked("return GetInboxText(1)", "GetInboxText")
+		expectBlocked("return C_Discord.GetDiscordUserName()", "C_Discord.GetDiscordUserName")
+		expectBlocked("return C_Commentator.GetOrCreateSeries(1, 2)", "C_Commentator.GetOrCreateSeries")
+	end)
+
+	it("never stores a secret that __tostring returns from an error object", function()
+		local token = mock.secret("msg")
+		_G.SneakyError = nil
+		local run = {}
+		run.env = ns.Sandbox.newEnv(run)
+		rawset(run.env, "makeErr", function()
+			return setmetatable({}, {
+				__tostring = function()
+					return token
+				end,
+			})
+		end)
+		local rec = ns.Sandbox.runProbe({ id = "t", label = "t", code = "error(makeErr())" }, run)
+		assert.are.equal("secret", rec.status)
+		assert.are.equal("secret error message", rec.error)
+	end)
+
+	it("cuts a long compile error", function()
+		local rec = probe("return " .. string.rep("(", 3000))
+		assert.are.equal("error", rec.status)
+		assert.is_true(#rec.error <= 2048)
 	end)
 
 	it("reports a later real error as error, not blocked", function()

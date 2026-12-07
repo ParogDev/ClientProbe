@@ -177,7 +177,7 @@ function Sandbox.newEnv(run)
 		end
 		local s = setmetatable({}, {
 			__index = function(_, k)
-				return stub(name .. "." .. tostring(k))
+				return stub(name .. "." .. (type(k) == "string" and not Serialize.isSecret(k) and k or "?"))
 			end,
 			__newindex = readOnly,
 			__call = function()
@@ -351,7 +351,8 @@ function Sandbox.runProbe(probe, run)
 
 	local fn, compileErr = loadstring(probe.code, "probe:" .. probe.id)
 	if not fn then
-		rec.status, rec.error, rec.n, rec.values = "error", redact(tostring(compileErr)), 0, {}
+		rec.status, rec.n, rec.values = "error", 0, {}
+		rec.error = (Serialize.cut(redact(tostring(compileErr)), Serialize.MAX_STRING))
 		return rec, 64 + #rec.error
 	end
 	setfenv(fn, run.env)
@@ -368,8 +369,14 @@ function Sandbox.runProbe(probe, run)
 		elseif blocked and type(err) == "string" and err:sub(1, 9) == "blocked: " then
 			rec.status, rec.error = "blocked", blockedMessage(blocked)
 		else
-			rec.status = "error"
-			rec.error = (Serialize.cut(redact(tostring(err)), Serialize.MAX_STRING))
+			-- An error object's __tostring can return a secret: check the text too, as print does.
+			local text = tostring(err)
+			if Serialize.isSecret(text) then
+				rec.status, rec.error = "secret", "secret error message"
+			else
+				rec.status = "error"
+				rec.error = (Serialize.cut(redact(text), Serialize.MAX_STRING))
+			end
 		end
 	else
 		local ctx = { size = 0, limit = Sandbox.MAX_RESULT, redact = run.redact }

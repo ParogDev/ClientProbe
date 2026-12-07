@@ -26,8 +26,8 @@ else
 end
 read_globals[#read_globals + 1] = "DEFAULT_CHAT_FRAME"
 
-globals = { "ClientProbe", "ClientProbeDB", "SLASH_CLIENTPROBE1", "SLASH_CLIENTPROBE2", "SlashCmdList" }
+globals = { "ClientProbeDB", "SLASH_CLIENTPROBE1", "SLASH_CLIENTPROBE2", "SlashCmdList" }
 
 files["Data/Allow.lua"] = { max_line_length = false }
-files["tests/"] = { std = "+busted", globals = { "ClientProbe", "ClientProbeDB", "_G" } }
+files["tests/"] = { std = "+busted", globals = { "ClientProbeDB", "_G" } }
 exclude_files = { ".luacheckrc", ".release/" }
