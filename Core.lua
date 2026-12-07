@@ -6,7 +6,7 @@ local ADDON, ns = ...
 
 local QueueFile, Sandbox, Redact = ns.QueueFile, ns.Sandbox, ns.Redact
 
-ns.VERSION = "0.1.1"
+ns.VERSION = "0.2.0"
 ns.FORMAT = 1
 ns.MAX_RUNS = 5
 ns.MAX_RUNS_BYTES = 1048576
@@ -147,6 +147,7 @@ end
 local frame = CreateFrame("Frame")
 local run -- the run in progress: { rec, env, phase, startAt, index, bytes, ... }
 local enteredAt -- GetTime() of the first PLAYER_ENTERING_WORLD
+local ranHere = false -- a run started in this session
 
 local function restrictionsOn()
 	local ok, v = pcall(C_CVar.GetCVar, RESTRICTION_CVAR)
@@ -314,8 +315,15 @@ function ns.startRun(approval)
 		bytes = 0,
 	}
 	queue.state = "running"
+	ranHere = true
+	local shown -- refresh the panel only when the probe or the phase moved, not every frame of the wait
 	frame:SetScript("OnUpdate", function()
 		guard("run", step)
+		local key = run and (run.phase .. run.index) or "done"
+		if key ~= shown then
+			shown = key
+			ns.changed()
+		end
 	end)
 end
 
@@ -361,21 +369,59 @@ end
 -- ---------------------------------------------------------------------------------------------------------
 -- Slash commands (the panel's stand-in)
 -- ---------------------------------------------------------------------------------------------------------
-local function statusLine()
-	local s = queue.state
-	if s == "none" then
-		return "No questions queued. New questions arrive at the next reload."
-	elseif s == "refused" then
-		return "Queue refused: " .. plain(queue.reason)
-	elseif s == "awaiting-click" then
-		return #queue.q.probes .. " new probes are waiting for you to review. Type /cprobe show, then /cprobe run."
-	elseif s == "approved" or s == "running" then
-		return run and ("Running probe " .. math.min(run.index, #run.q.probes) .. " of " .. #run.q.probes .. ".")
-			or "The approved queue starts in a moment."
-	elseif s == "discarded" then
-		return "Queue discarded. Nothing ran."
+local function bugGrabberLoaded()
+	local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "!BugGrabber")
+	return ok and loaded == true
+end
+
+-- Everything the panel shows, read in one place. PanelModel turns it into sentences.
+function ns.view()
+	local db = ns.db
+	local last = db.runs[#db.runs]
+	local state = queue.state
+	return {
+		version = version(),
+		state = state,
+		q = queue.q,
+		queueId = queue.id,
+		fingerprint = queue.fingerprint,
+		run = last,
+		lastRun = last,
+		runCount = #db.runs,
+		rowsKey = state == "awaiting-click" and ("review:" .. tostring(queue.fingerprint)) or last,
+		status = {
+			state = state,
+			probes = queue.q and #queue.q.probes or 0,
+			index = run and run.index,
+			total = run and #run.q.probes,
+			savedRuns = #db.runs,
+			ranHere = ranHere,
+		},
+		problems = {
+			state = state,
+			reason = queue.reason,
+			bugGrabber = bugGrabberLoaded(),
+			run = last,
+			lastError = ns.lastError,
+		},
+	}
+end
+
+-- Tells the panel that something it shows changed. Cheap when the panel is closed.
+function ns.changed()
+	if ns.Panel and ns.Panel.isShown() then
+		guard("panel", ns.Panel.refresh)
 	end
-	return "Results are in memory. They reach disk at the next reload or logout."
+end
+
+local function statusLine()
+	local line = ns.PanelModel.statusLine(ns.view().status)
+	if queue.state == "awaiting-click" then
+		line = line .. " /cprobe opens the panel."
+	elseif queue.state == "refused" then
+		line = ns.PanelModel.refusalLine(queue.reason)
+	end
+	return line
 end
 
 local function show()
@@ -408,7 +454,7 @@ end
 
 local function setting(key, arg, words)
 	if arg == "on" or arg == "off" then
-		ns.db.settings[key] = arg == "on"
+		ns.setSetting(key, arg == "on")
 	end
 	say(words .. ": " .. (ns.db.settings[key] and "on" or "off"))
 end
@@ -435,21 +481,25 @@ function COMMANDS.status()
 	end
 end
 COMMANDS.show = show
-function COMMANDS.run()
+
+-- The panel's buttons and the slash commands both end here. Only a click or a typed command calls them.
+function ns.approve()
 	if queue.state ~= "awaiting-click" then
 		return say(statusLine())
 	end
 	ns.db.approved = { text = queue.text, fingerprint = queue.fingerprint, at = now() }
 	say("Running " .. #queue.q.probes .. " probes.")
 	ns.startRun("clicked")
+	ns.changed()
 end
-function COMMANDS.discard()
+function ns.discard()
 	if queue.state == "awaiting-click" then
 		queue.state = "discarded"
 	end
 	say(statusLine())
+	ns.changed()
 end
-function COMMANDS.stop()
+function ns.stop()
 	if run then
 		run.stop = true
 		say("Stopping. The probes left are marked skipped.")
@@ -457,12 +507,36 @@ function COMMANDS.stop()
 		say(statusLine())
 	end
 end
-function COMMANDS.clear()
+function ns.clearResults()
 	if run then
-		return say("A run is in progress. /cprobe stop first.")
+		return say("A run is in progress. Stop it first.")
 	end
 	ns.db.runs = {}
 	say("Results cleared.")
+	ns.changed()
+end
+function ns.setSetting(key, value)
+	if DEFAULTS[key] == nil or type(value) ~= "boolean" then
+		return
+	end
+	ns.db.settings[key] = value
+	ns.changed()
+end
+-- The diagnostics block: fresh selftest, settings, the last run's counts and problems; redacted when the
+-- setting is on. No probe code and no result values.
+function ns.diagnosticsText()
+	guard("snapshot", ns.snapshot)
+	local redact = ns.db.settings.redact and Redact.build(Redact.collect()) or nil
+	return ns.PanelModel.diagnostics(ns.db, ns.db.runs[#ns.db.runs], redact)
+end
+ns.guard = guard
+
+COMMANDS.run = ns.approve
+COMMANDS.discard = ns.discard
+COMMANDS.stop = ns.stop
+COMMANDS.clear = ns.clearResults
+function COMMANDS.panel()
+	ns.Panel.toggle()
 end
 function COMMANDS.redact(arg)
 	setting("redact", arg, "Redact names in results")
@@ -474,12 +548,13 @@ function COMMANDS.login(arg)
 	setting("openAtLogin", arg, "Show waiting queues at login")
 end
 function COMMANDS.help()
-	say("/cprobe [status | show | run | discard | stop | clear | redact on|off | ask on|off | login on|off]")
+	say("/cprobe opens or closes the panel. Also: /cprobe status, show, run, discard, stop, clear,")
+	say("redact on/off, ask on/off, login on/off.")
 end
 
 function ns.slash(msg)
 	local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
-	local fn = COMMANDS[cmd ~= "" and cmd or "status"] or COMMANDS.help
+	local fn = COMMANDS[cmd ~= "" and cmd or "panel"] or COMMANDS.help
 	guard("slash", fn, arg)
 end
 
@@ -506,6 +581,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 			say(statusLine())
 		elseif queue.state == "awaiting-click" and ns.db.settings.openAtLogin then
 			say(statusLine())
+			guard("panel", ns.Panel.show)
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		if not enteredAt then
