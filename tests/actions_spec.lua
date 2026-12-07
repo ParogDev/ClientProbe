@@ -47,6 +47,15 @@ describe("action argument validation", function()
 		assert.truthy(pipe:find("||cff", 1, true)) -- shown as text, never as a colour
 	end)
 
+	it("refuses a queue whose action name is longer than 40 characters", function()
+		local Q = mock.load().QueueFile
+		local base = { format = 1, id = "q", probes = {} }
+		base.actions = { { action = string.rep("a", 41) } }
+		assert.is_nil((Q.check(base)))
+		base.actions = { { action = string.rep("a", 40) } }
+		assert.is_table((Q.check(base)))
+	end)
+
 	it("refuses arguments an action does not take", function()
 		assert.is_nil((A.validate({ action = "reload", args = { now = true } })))
 		assert.is_nil((A.validate({ action = "screenshot", args = { file = "x" } })))
@@ -186,6 +195,44 @@ describe("action clicks", function()
 		assert.are.same({}, mock.calls)
 		ns.action("screenshot", {})
 		assert.are.same({ "Screenshot" }, mock.calls)
+	end)
+
+	it("re-checks the queue state at click time for a request button", function()
+		local ns = boot(queue({ { action = "screenshot" } }))
+		assert.are.equal("awaiting-click", ns.queueState.state)
+		local line = ns.action("screenshot", {}, true) -- a stale, enabled request button
+		assert.are.equal("Not now: Available after you click Run.", line)
+		ns.discard()
+		line = ns.action("screenshot", {}, true)
+		assert.are.equal("That request belongs to a queue that is no longer active.", line)
+		assert.are.same({}, mock.calls)
+		ns.action("screenshot", {}) -- the fixed button still works
+		assert.are.same({ "Screenshot" }, mock.calls)
+	end)
+
+	it("keeps reload off while a run is in progress", function()
+		local ns = boot(queue({}))
+		ns.approve()
+		assert.are.equal("running", ns.queueState.state)
+		assert.are.equal("Not now: Wait for the run to finish, or click Stop.", ns.action("reload", {}))
+		assert.are.same({}, mock.calls)
+	end)
+
+	it("refuses a secret test click that is already in that state", function()
+		local ns = boot(queue({}))
+		mock.cvars.addonChatRestrictionsForced = "1"
+		assert.are.equal("Not now: Already on.", ns.action("secret-test", { on = true }))
+		assert.are.same({}, mock.calls)
+	end)
+
+	it("clears the refusal note once a later write works", function()
+		local ns = boot(queue({}))
+		mock.cvarLocked = true
+		ns.action("secret-test", { on = true })
+		assert.is_true(ns.Actions.cvarRefused)
+		mock.cvarLocked = false
+		ns.action("secret-test", { on = true })
+		assert.is_false(ns.Actions.cvarRefused)
 	end)
 
 	it("names a panel function the client lacks", function()

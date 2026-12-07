@@ -194,7 +194,7 @@ local function actionButton(parent, width)
 	b:SetScript("OnClick", function(self)
 		local d = self.data
 		if d and d.enabled then
-			ns.guard("action " .. d.name, ns.action, d.name, d.args)
+			ns.guard("action " .. d.name, ns.action, d.name, d.args, d.fromRequest == true)
 		end
 	end)
 	return b
@@ -214,7 +214,9 @@ local function getRequestRow(i)
 	row = {}
 	row.button = actionButton(ui.actions, 200)
 	row.text = fontString(ui.actions, "GameFontHighlightSmall", WIDTH - 2 * PAD - 208)
-	row.text:SetPoint("LEFT", row.button, "RIGHT", 8, 0)
+	-- Text hangs from the button's top right, so a wrapped reason grows downward into the height the row
+	-- reserves (the row's button sits at the top of that height).
+	row.text:SetPoint("TOPLEFT", row.button, "TOPRIGHT", 8, -4)
 	row.refusal = fontString(ui.actions, "GameFontRedSmall", WIDTH - 2 * PAD)
 	requestRows[i] = row
 	return row
@@ -244,6 +246,7 @@ local function layoutActions(ctx)
 		local h
 		if d.refused then
 			row.button:Hide()
+			row.button.data = nil
 			row.text:Hide()
 			row.refusal:SetText(d.note .. (d.reason and (" " .. d.reason) or ""))
 			row.refusal:ClearAllPoints()
@@ -253,20 +256,22 @@ local function layoutActions(ctx)
 		else
 			row.refusal:Hide()
 			applyButton(row.button, d)
-			row.button:ClearAllPoints()
-			row.button:SetPoint("BOTTOMLEFT", ui.actions, "BOTTOMLEFT", 0, y)
-			row.button:Show()
 			local words = {}
 			words[#words + 1] = d.reason
 			words[#words + 1] = d.note
 			row.text:SetText(table.concat(words, "  "))
 			row.text:Show()
-			h = math.max(ACTION_ROW, row.text:GetStringHeight())
+			h = math.max(ACTION_ROW, row.text:GetStringHeight() + 6)
+			-- Bottom-up layout: the button sits at the top of its row's height, the text wraps below it.
+			row.button:ClearAllPoints()
+			row.button:SetPoint("BOTTOMLEFT", ui.actions, "BOTTOMLEFT", 0, y + h - 22)
+			row.button:Show()
 		end
 		y = y + h + 2
 	end
 	for i = #list + 1, #requestRows do
 		requestRows[i].button:Hide()
+		requestRows[i].button.data = nil
 		requestRows[i].text:Hide()
 		requestRows[i].refusal:Hide()
 	end

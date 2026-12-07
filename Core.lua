@@ -410,6 +410,7 @@ function ns.view()
 			inCombat = InCombatLockdown() == true,
 			secretOn = ns.Actions.secretOn(),
 			unsaved = ranHere,
+			running = state == "running",
 		},
 	}
 end
@@ -540,8 +541,8 @@ end
 ns.guard = guard
 
 -- An action button was clicked. The one entry point from the panel into Actions.perform: one click, one action.
-function ns.action(name, args)
-	local line = ns.Actions.perform(name, args)
+function ns.action(name, args, fromRequest)
+	local line = ns.Actions.perform(name, args, ns.view().actions, fromRequest)
 	if line then
 		say(plain(line))
 	end
