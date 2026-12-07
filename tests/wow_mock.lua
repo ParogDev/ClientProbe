@@ -9,6 +9,7 @@ local FILES = {
 	"Data/Allow.lua",
 	"Sandbox.lua",
 	"QueueFile.lua",
+	"PanelModel.lua",
 	"Core.lua",
 }
 
@@ -142,6 +143,22 @@ function M.load(withQueue)
 	if withQueue ~= nil then
 		ns.queue = withQueue
 	end
+	-- Panel.lua is widgets only (checked in game); this stub records what Core asks of it.
+	M.panel = { shown = false, refreshes = 0 }
+	ns.Panel = {
+		show = function()
+			M.panel.shown = true
+		end,
+		toggle = function()
+			M.panel.shown = not M.panel.shown
+		end,
+		isShown = function()
+			return M.panel.shown
+		end,
+		refresh = function()
+			M.panel.refreshes = M.panel.refreshes + 1
+		end,
+	}
 	ns.Sandbox.build(_G)
 	return ns
 end
