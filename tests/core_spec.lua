@@ -154,9 +154,9 @@ describe("core", function()
 			id = "q-pipe",
 			probes = { { id = "a", label = "|cffff0000red|r", code = "return 1" } },
 		}
-		boot(q)
+		local ns = boot(q)
 		mock.chat = {}
-		ClientProbe.slash("show")
+		ns.slash("show")
 		local found = false
 		for _, line in ipairs(mock.chat) do
 			if line:find("||cffff0000red||r", 1, true) then

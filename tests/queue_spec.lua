@@ -77,6 +77,34 @@ describe("queue file", function()
 		assert.are.same({ 2589 }, Q.check(queue({ preload = { items = { 2589 } } })).preload.items)
 	end)
 
+	it("refuses control bytes in text the player reads", function()
+		local fake = queue()
+		fake.probes[1].label = "Client build\n    return 1 -- looks like code"
+		assert.is_nil((Q.check(fake)))
+		local nul = queue()
+		nul.probes[1].code = "return 1\0 os.exit()"
+		assert.is_nil((Q.check(nul)))
+		assert.is_nil((Q.check(queue({ actions = { { action = "screenshot", reason = "a\rb" } } }))))
+		local ok = queue()
+		ok.probes[1].code = "local x = 1\n\treturn x"
+		assert.is_table((Q.check(ok)))
+	end)
+
+	it("caps the list of ignored fields", function()
+		local q = queue()
+		for i = 1, 80 do
+			q["extra" .. i] = true
+		end
+		local checked = Q.check(q)
+		assert.are.equal(51, #checked.ignoredFields)
+		assert.are.equal("30 more", checked.ignoredFields[51])
+	end)
+
+	it("counts action arguments toward the queue size", function()
+		local q = queue({ actions = { { action = "x", args = { big = string.rep("a", 131072) } } } })
+		assert.truthy(select(2, Q.check(q)):find("128 KiB", 1, true))
+	end)
+
 	it("lists unknown fields instead of refusing", function()
 		local q = Q.check(queue({ colour = "red", probes = { { id = "a", label = "a", code = "return 1", x = 1 } } }))
 		assert.are.same({ "colour", "probes[1].x" }, q.ignoredFields)

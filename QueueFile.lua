@@ -2,6 +2,8 @@
 -- A queue that breaks a rule is refused whole: no probe runs, and the reason names the rule.
 local _, ns = ...
 
+local Serialize = ns.Serialize
+
 local QueueFile = {}
 ns.QueueFile = QueueFile
 
@@ -47,11 +49,36 @@ local function isList(t)
 	return n == #t
 end
 
+-- Text shown to the player holds no control bytes (no fake lines, no NUL that cuts the display short).
+-- Code may hold tab and newline.
+local function hasControl(s, code)
+	if code then
+		return s:find("[%z\1-\8\11-\31\127]") ~= nil
+	end
+	return s:find("[%z\1-\31\127]") ~= nil
+end
+
+QueueFile.MAX_IGNORED = 50
+
+-- Keeps the list of unknown field names short: it is copied into every run.
+local function capFields(list)
+	if #list <= QueueFile.MAX_IGNORED then
+		return list
+	end
+	local out = {}
+	for i = 1, QueueFile.MAX_IGNORED do
+		out[i] = list[i]
+	end
+	out[#out + 1] = (#list - QueueFile.MAX_IGNORED) .. " more"
+	return out
+end
+
 local function unknownFields(t, known, prefix, out)
 	local names = {}
 	for k in pairs(t) do
 		if not known[k] then
-			names[#names + 1] = prefix .. tostring(k)
+			local name = type(k) == "string" and k or tostring(k)
+			names[#names + 1] = prefix .. (Serialize.cut(name:gsub("[%z\1-\31\127]", "?"), 64))
 		end
 	end
 	table.sort(names)
@@ -129,7 +156,7 @@ function QueueFile.check(q)
 	end
 	local ignored = {}
 	unknownFields(q, KNOWN.queue, "", ignored)
-	if q.note ~= nil and (type(q.note) ~= "string" or #q.note > QueueFile.MAX_NOTE or q.note:find("[\r\n]")) then
+	if q.note ~= nil and (type(q.note) ~= "string" or #q.note > QueueFile.MAX_NOTE or hasControl(q.note)) then
 		return nil, "note must be one line of at most " .. QueueFile.MAX_NOTE .. " characters"
 	end
 	local ack = {}
@@ -180,11 +207,14 @@ function QueueFile.check(q)
 			return nil, where .. ".id " .. p.id .. " is used twice"
 		end
 		seen[p.id] = true
-		if type(p.label) ~= "string" or p.label == "" or #p.label > QueueFile.MAX_LABEL then
-			return nil, where .. ".label must be 1 to " .. QueueFile.MAX_LABEL .. " characters"
+		if type(p.label) ~= "string" or p.label == "" or #p.label > QueueFile.MAX_LABEL or hasControl(p.label) then
+			return nil, where .. ".label must be 1 to " .. QueueFile.MAX_LABEL .. " characters on one line"
 		end
 		if type(p.code) ~= "string" or #p.code > QueueFile.MAX_CODE then
 			return nil, where .. ".code must be a string of at most " .. QueueFile.MAX_CODE .. " bytes"
+		end
+		if hasControl(p.code, true) then
+			return nil, where .. ".code holds a control character other than tab and newline"
 		end
 		unknownFields(p, KNOWN.probe, where .. ".", ignored)
 		total = total + #p.code + #p.label
@@ -197,11 +227,14 @@ function QueueFile.check(q)
 		end
 		for i, a in ipairs(q.actions) do
 			local where = "actions[" .. i .. "]"
-			if type(a) ~= "table" or type(a.action) ~= "string" or a.action == "" then
+			if type(a) ~= "table" or type(a.action) ~= "string" or a.action == "" or hasControl(a.action) then
 				return nil, where .. ".action must name an action"
 			end
-			if a.reason ~= nil and (type(a.reason) ~= "string" or #a.reason > QueueFile.MAX_REASON) then
-				return nil, where .. ".reason must be at most " .. QueueFile.MAX_REASON .. " characters"
+			if
+				a.reason ~= nil
+				and (type(a.reason) ~= "string" or #a.reason > QueueFile.MAX_REASON or hasControl(a.reason))
+			then
+				return nil, where .. ".reason must be at most " .. QueueFile.MAX_REASON .. " characters on one line"
 			end
 			local err = checkArgs(a.args, where)
 			if err then
@@ -211,6 +244,7 @@ function QueueFile.check(q)
 			local args = {}
 			for k, v in pairs(a.args or {}) do
 				args[k] = v
+				total = total + #k + #tostring(v)
 			end
 			total = total + #a.action + #(a.reason or "")
 			actions[i] = { action = a.action, args = args, reason = a.reason }
@@ -228,7 +262,7 @@ function QueueFile.check(q)
 		preload = preload,
 		probes = probes,
 		actions = actions,
-		ignoredFields = ignored,
+		ignoredFields = capFields(ignored),
 	}
 end
 

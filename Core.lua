@@ -2,11 +2,11 @@
 -- per frame, the slash commands that stand in for the panel until it exists, and the selftest contract.
 local ADDON, ns = ...
 
-ClientProbe = ns
+-- No ClientProbe global: nothing outside this file list should reach the namespace or the approval record.
 
 local QueueFile, Sandbox, Redact = ns.QueueFile, ns.Sandbox, ns.Redact
 
-ns.VERSION = "0.1.0"
+ns.VERSION = "0.1.1"
 ns.FORMAT = 1
 ns.MAX_RUNS = 5
 ns.MAX_RUNS_BYTES = 1048576

@@ -73,11 +73,15 @@ local function isFrame(t)
 	return type(rawget(t, 0)) == "userdata"
 end
 
+local function secretKey(ctx)
+	ctx.secret = true
+	ctx.secretKeys = (ctx.secretKeys or 0) + 1
+	return "<secret key " .. ctx.secretKeys .. ">"
+end
+
 local function encodeKey(k, ctx)
 	if isSecret(k) then
-		ctx.secret = true
-		ctx.secretKeys = (ctx.secretKeys or 0) + 1
-		return "<secret key " .. ctx.secretKeys .. ">"
+		return secretKey(ctx)
 	end
 	local kt = type(k)
 	if kt == "number" then
@@ -88,7 +92,12 @@ local function encodeKey(k, ctx)
 	elseif kt == "string" then
 		return encodeString(k, ctx)
 	end
-	return encodeString(tostring(k), ctx)
+	-- A table key's __tostring can return a secret: check the text before it is stored.
+	local text = tostring(k)
+	if isSecret(text) then
+		return secretKey(ctx)
+	end
+	return encodeString(text, ctx)
 end
 
 local function encodeTable(t, ctx, depth, path)

@@ -100,6 +100,18 @@ describe("serialiser", function()
 		assert.are.equal(1, out["<secret key 1>"])
 	end)
 
+	it("never stores a secret that a key's __tostring returns", function()
+		local token = mock.secret("k")
+		local key = setmetatable({}, {
+			__tostring = function()
+				return token
+			end,
+		})
+		local out, ctx = enc({ [key] = 1 })
+		assert.is_true(ctx.secret)
+		assert.are.equal(1, out["<secret key 1>"])
+	end)
+
 	it("redacts strings and keys", function()
 		local ctx = {
 			size = 0,

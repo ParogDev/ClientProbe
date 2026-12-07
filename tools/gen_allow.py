@@ -10,9 +10,10 @@ Rules, in order:
      Get, Is, Has, Can, Does, Should, Are, Unit, Find, followed by a capital letter or a digit
      (but not Unit followed by a write verb, as in UnitSetRole).
   2. Drop every name Data/Deny.lua matches (names, namespaces, prefixes).
-  3. Drop what the docs say is unsafe: protected functions, functions that take a callback,
+  3. Drop functions the docs do not describe, unless they are in REVIEWED_UNDOCUMENTED.
+  4. Drop what the docs say is unsafe: protected functions, functions that take a callback,
      functions that return a frame, texture, font string or other script object.
-  4. A person reviews the diff of Data/Allow.lua. A read verb is a hint, not proof.
+  5. A person reviews the diff of Data/Allow.lua. A read verb is a hint, not proof.
 
 Standard library only. Usage:
   python tools/gen_allow.py --global-api <GlobalAPI.lua> --docs <dir> [--out Data/Allow.lua] [--check]
@@ -29,6 +30,21 @@ import sys
 READ_VERB = re.compile(r"^(Get|Is|Has|Can|Does|Should|Are|Unit|Find)[A-Z0-9]")
 # "Unit" is a noun, not a verb: UnitSetRole writes. A write verb right after it drops the name.
 UNIT_WRITE = re.compile(r"^Unit(Set|Clear|Reset|Send|Use|Delete)[A-Z]")
+
+# Functions without a docs entry are dropped: the docs are the only check on what they return or take
+# (GetGlobalEnvironment, undocumented, returns the real _G). These few were read and judged one by one.
+# Add a name here only after reading what it returns in the Blizzard UI source.
+REVIEWED_UNDOCUMENTED = {
+    "GetInventoryItemLink",
+    "GetInventoryItemID",
+    "GetInventoryItemTexture",
+    "GetInventoryItemCount",
+    "GetInventoryItemQuality",
+    "GetInventoryItemDurability",
+    "GetProfessions",
+    "GetProfessionInfo",
+    "GetGuildInfo",
+}
 
 # Return types that are frames, regions or other script objects with methods that change the UI.
 OBJECT_TYPES = {
@@ -184,9 +200,10 @@ def denied_by(name: str, rows: list[dict]) -> str | None:
     return None
 
 
-def read_docs(folder: str) -> dict[str, str]:
-    """Full function name -> why the docs make it unsafe."""
+def read_docs(folder: str) -> tuple[dict[str, str], set[str]]:
+    """(full function name -> why the docs make it unsafe, every documented function name)."""
     unsafe: dict[str, str] = {}
+    documented: set[str] = set()
     for fname in sorted(os.listdir(folder)):
         if not fname.endswith(".lua"):
             continue
@@ -200,6 +217,7 @@ def read_docs(folder: str) -> dict[str, str]:
         ns = doc.get("Namespace")
         for fn in as_list(doc.get("Functions")):
             name = f"{ns}.{fn['Name']}" if isinstance(ns, str) else fn["Name"]
+            documented.add(name)
             if fn.get("IsProtectedFunction"):
                 unsafe[name] = "protected"
                 continue
@@ -210,7 +228,7 @@ def read_docs(folder: str) -> dict[str, str]:
             for ret in as_list(fn.get("Returns")):
                 if ret.get("Type") in OBJECT_TYPES or ret.get("InnerType") in OBJECT_TYPES:
                     unsafe[name] = "returns a script object"
-    return unsafe
+    return unsafe, documented
 
 
 # --- Output -----------------------------------------------------------------------------------------------------
@@ -239,13 +257,15 @@ def main() -> int:
     args = ap.parse_args()
 
     deny = read_deny(args.deny)
-    unsafe = read_docs(args.docs)
+    unsafe, documented = read_docs(args.docs)
     kept, dropped = [], {}
     for name in sorted(set(read_global_api(args.global_api))):
         short = name.rsplit(".", 1)[-1]
         if not READ_VERB.match(short):
             continue
         why = denied_by(name, deny) or unsafe.get(name) or ("unit write" if UNIT_WRITE.match(short) else None)
+        if not why and name not in documented and name not in REVIEWED_UNDOCUMENTED:
+            why = "undocumented"
         if why:
             dropped[why] = dropped.get(why, 0) + 1
         else:
