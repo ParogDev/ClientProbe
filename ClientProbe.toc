@@ -15,5 +15,7 @@ Data\Deny.lua
 Data\Allow.lua
 Sandbox.lua
 QueueFile.lua
+PanelModel.lua
+Panel.lua
 Core.lua
 Queue.lua
