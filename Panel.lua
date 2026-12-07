@@ -172,12 +172,9 @@ local function showDiagnostics(text)
 		diag.edit = edit
 	end
 	diag.text = text
-	local ok, err = pcall(CopyToClipboard, text)
-	if ok then
-		diag.hint:SetText("Sent to the clipboard. The text is also selected below: Ctrl+C copies it again.")
-	else
-		diag.hint:SetText("The clipboard refused it (" .. Model.text(err) .. "). Press Ctrl+C to copy the text below.")
-	end
+	-- CopyToClipboard is protected on Forever (HasRestrictions): an addon's call is forbidden and logged as taint
+	-- even from a click, and pcall does not see it fail. So the text is only selected for the player's Ctrl+C.
+	diag.hint:SetText("The text below is selected. Press Ctrl+C to copy it.")
 	diag.edit:SetText(text)
 	diag:Show()
 	diag.edit:SetFocus()

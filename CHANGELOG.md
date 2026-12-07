@@ -8,6 +8,8 @@ Allowlist: unchanged. Action menu: new. `reload`, `secret-test`, `screenshot` an
 - A queue's action requests become buttons once you click Run. The addon writes each label; the queue adds only its reason as quoted text. An unknown action or a wrong argument shows a red line on that row and runs nothing.
 - `open-panel` opens one panel from a fixed list (Character, bags, World Map, Friends, Quest Log, Professions, Guild, Achievements), out of combat only.
 - Secret test mode writes `addonChatRestrictionsForced` and nothing else. If the client refuses the write, the panel shows the `/console` line to type instead.
+- Fix: "Copy diagnostics" no longer calls `CopyToClipboard`. Forever forbids it for addons, which left a BugGrabber error and a taint log entry. The text is selected in the box for Ctrl+C.
+- Checked in the client with `taintLog 1`: every action and every panel in the list leaves no taint log entry, in and out of combat.
 
 ## 0.2.0
 
