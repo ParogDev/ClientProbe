@@ -30,3 +30,7 @@ jobs:
         run: busted --verbose
       - name: stylua
         run: stylua --check .
+      - name: python tools (cprobe.py, gen_allow.py)
+        run: python3 -m unittest discover -s tools/tests -v
+      - name: lint the shipped Queue.lua
+        run: python3 cprobe.py lint Queue.lua

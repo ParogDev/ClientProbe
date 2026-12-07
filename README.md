@@ -46,18 +46,18 @@ Each probe is compiled with `loadstring` and runs with its own environment (`set
 Limits you should know about:
 
 - A probe with an endless loop freezes the client. Lua in the client has no way to interrupt it. You would have to close the game, and the queue then asks for approval again. If an approved queue freezes, empty `Queue.lua` or disable the addon at character select.
-- `Queue.lua` is an addon file. Anything written outside its one table runs with the addon's rights before you see it. The approval step protects you from a tricked assistant. It does not protect you from a program that writes arbitrary files into your AddOns folder.
+- `Queue.lua` is an addon file. Anything written outside its one table runs with the addon's rights before you see it. `cprobe.py lint`, which ships in the addon folder, fails on anything but that one table, and `LLM.md` tells the assistant to run it before every reload. The approval step protects you from a tricked assistant. Neither protects you from a program that writes arbitrary files into your AddOns folder.
 - Redaction hides names it can find when the run starts: yours, your realm and guild, your target, focus, mouseover, party and raid. A name a probe reads from somewhere else, such as an item's crafter, is not hidden.
 - Redaction catches accidents, not a hostile probe. Code that returns `name:upper()` or the name's bytes gets past it. That is one more reason to read the code before you approve it.
 - Functions that return other people's names or private text (guild roster, mail, macros, tickets, Discord identity) are blocked outright, because redaction alone would not hold.
 
 ## Results
 
-Results live in `WTF\Account\<ACCOUNT>\SavedVariables\ClientProbe.lua`. The file keeps at most 5 runs and drops the oldest. Secret values (Forever hides many values in instances and combat) are stored as markers, never as the value. Test that path in town with `/console addonChatRestrictionsForced 1`, and `0` to turn it off.
+Results live in `WTF\Account\<ACCOUNT>\SavedVariables\ClientProbe.lua`. `python cprobe.py read` prints them as JSON by queue id without running the file. The file keeps at most 5 runs and drops the oldest. Secret values (Forever hides many values in instances and combat) are stored as markers, never as the value. Test that path in town with `/console addonChatRestrictionsForced 1`, and `0` to turn it off.
 
 ## Development
 
-`busted` tests cover the sandbox (one test per denylist row), the serialiser's caps and cycles, redaction, queue checks and the fingerprint. CI runs luacheck, busted and stylua. Regenerate the allowlist with:
+`busted` tests cover the sandbox (one test per denylist row), the serialiser's caps and cycles, redaction, queue checks and the fingerprint. Python `unittest` tests in `tools/tests` cover `cprobe.py` (the Queue.lua shape, including code before or after the table, a second assignment and calls inside the literal) and `gen_allow.py --check`. CI runs luacheck, busted, stylua and those tests on every push. On every pull request and every Monday, the `allowlist` workflow fetches the client's current API lists and runs `gen_allow.py --check`: it fails when a name the allowlist, the addon's code or the `LLM.md` example uses is gone, and lists new read functions in the job summary for a person to review. Regenerate the allowlist with:
 
 ```
 python tools/gen_allow.py --global-api <BlizzardInterfaceResources>/Resources/GlobalAPI.lua --docs <wow-ui-source>/Interface/AddOns/Blizzard_APIDocumentationGenerated

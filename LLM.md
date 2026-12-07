@@ -8,9 +8,9 @@ Read this file whole before you write a queue.
 
 The client writes SavedVariables only on reload, logout or exit. A reload first saves the session that ends, then loads the new one. So the results of a queue reach disk one reload after the queue ran.
 
-1. Write `Queue.lua` with a new `id`.
+1. Write `Queue.lua` with a new `id`, then run `python cprobe.py lint` in the addon folder. Fix every error before you go on. Warnings (a call the sandbox will block, a loop that may not end) are worth a second look.
 2. Tell the player, in these words: "Please /reload. If ClientProbe says new probes are waiting, type /cprobe show to read them and /cprobe run to run them. When it says the probes ran, /reload once more to save the results."
-3. Read the results file. Find the run whose `queueId` is your `id`.
+3. Read the results file: `python cprobe.py read --queue <your id>` prints your run as JSON (add `--wow <folder>` when the game is not in the default folder, or give the file's path). It parses the file as text and never runs it. Without `--queue` it prints every run by `queueId`, plus `refused`.
 4. In your next queue, list the ids of the runs you have read in `ack`. The addon deletes them.
 
 How to read the results file:
@@ -102,7 +102,7 @@ A results file whose `format` is higher than 1 is a format you do not know. Stop
 
 ## Rules for you
 
-- `Queue.lua` holds the one assignment and nothing else.
+- `Queue.lua` holds the one assignment and nothing else. `python cprobe.py lint` passes before you ask for a reload.
 - Probes read. Never try to get around a `blocked` result.
 - Every loop ends. A loop that does not end freezes the player's game, and the addon cannot stop it.
 - Batch your questions. Each round costs the player a reload or two.
