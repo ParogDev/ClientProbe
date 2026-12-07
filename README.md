@@ -9,16 +9,18 @@ The protocol for assistants is in [LLM.md](LLM.md). Point your assistant at it.
 ## Using it
 
 1. Ask your assistant something about the game client. It writes `Queue.lua`.
-2. `/reload`. ClientProbe says how many new probes are waiting.
-3. `/cprobe show` prints each probe's label and its full code. Labels can lie, so read the code.
-4. `/cprobe run` runs them, one per frame. `/cprobe discard` runs nothing.
-5. When it says the probes ran, `/reload` once more. That writes the results to disk.
+2. `/reload`. The ClientProbe panel opens and lists each new probe with its label and its full code. Labels can lie, so read the code.
+3. Click "Run these N probes" to run them, one per frame. "Discard" runs nothing.
+4. When the panel says the results are in memory, `/reload` once more. That writes the results to disk.
 
-A queue you approved before runs again at each reload without asking, as long as its probes are unchanged. `/cprobe ask on` makes it ask every time.
+A queue you approved before runs again at each reload without asking, as long as its probes are unchanged. "Always ask before running" on the panel makes it ask every time.
+
+The panel shows the last run's counts, one row per probe (click a row to see its result, error and printed lines), and red lines for each problem it found: BugGrabber missing, a queue it refused, an item that was not cached, secret values, the size cap. "Copy diagnostics" gives you a block of text for a bug report, with no probe code or result values in it.
 
 | Command | What it does |
 |---|---|
-| `/cprobe` | Where things stand and the last run's counts |
+| `/cprobe` | Opens or closes the panel |
+| `/cprobe status` | Where things stand and the last run's counts, in chat |
 | `/cprobe show` | The waiting probes with their code |
 | `/cprobe run` | Approve and run the waiting probes |
 | `/cprobe discard` | Drop the waiting probes |
@@ -28,7 +30,7 @@ A queue you approved before runs again at each reload without asking, as long as
 | `/cprobe ask on\|off` | Ask before every run, even of an approved queue |
 | `/cprobe login on\|off` | Say at login that probes are waiting |
 
-`/clientprobe` works too. A window with buttons replaces these commands in a later version.
+`/clientprobe` works too. The commands do the same as the panel's buttons.
 
 ## What it never does
 

@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-Allowlist: unchanged. Action menu: unchanged.
+Allowlist: unchanged. Action menu: none yet; action requests are listed on the panel but never run.
 
+- The panel. `/cprobe` opens it, and it opens by itself at login when new probes wait (a setting turns that off). It shows the version, queue id and fingerprint, the last run's counts and slowest probe, one row per probe, a status line and red problem lines.
+- Review mode lists every waiting probe with its full code. "Run these N probes" runs them and "Discard" runs nothing. A changed queue still never runs without that click.
+- Click a result row to see its values, error and printed lines. Probes over 50 ms are marked slow.
+- Problem lines name the broken link: BugGrabber not installed, Queue.lua did not load or was refused, an item or spell not cached, secret values, the 256 KiB cap, and the addon's own internal errors.
+- Settings on the panel: redaction, always ask, open at login. "Clear results" and "Copy diagnostics" (redacted; no probe code, no values).
+- `/cprobe` alone now toggles the panel. `/cprobe status` prints the status in chat.
 - `cprobe.py` ships in the addon folder. `cprobe.py lint` fails when `Queue.lua` holds anything but `local _, ns = ...` and one `ns.queue = { ... }` table literal, and checks the queue's limits. `cprobe.py read` prints the results file as JSON by queue id. Neither runs Lua. `LLM.md` tells assistants to use both.
 - CI checks the allowlist against the client's current API lists on every pull request and weekly.
 

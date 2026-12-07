@@ -9,7 +9,7 @@ Read this file whole before you write a queue.
 The client writes SavedVariables only on reload, logout or exit. A reload first saves the session that ends, then loads the new one. So the results of a queue reach disk one reload after the queue ran.
 
 1. Write `Queue.lua` with a new `id`, then run `python cprobe.py lint` in the addon folder. Fix every error before you go on. Warnings (a call the sandbox will block, a loop that may not end) are worth a second look.
-2. Tell the player, in these words: "Please /reload. If ClientProbe says new probes are waiting, type /cprobe show to read them and /cprobe run to run them. When it says the probes ran, /reload once more to save the results."
+2. Tell the player, in these words: "Please /reload. If the ClientProbe panel shows new probes, read their code and click Run. When it says the results are in memory, /reload once more to save them."
 3. Read the results file: `python cprobe.py read --queue <your id>` prints your run as JSON (add `--wow <folder>` when the game is not in the default folder, or give the file's path). It parses the file as text and never runs it. Without `--queue` it prints every run by `queueId`, plus `refused`.
 4. In your next queue, list the ids of the runs you have read in `ack`. The addon deletes them.
 
@@ -18,7 +18,7 @@ How to read the results file:
 | On disk | Meaning | Tell the player |
 |---|---|---|
 | File older than your queue | No reload yet | "Please /reload." |
-| File newer, your `queueId` absent from `runs`, `selftest.queue.id` is not yours | The queue loaded after this write and may be waiting, running or done | "Type /cprobe run if it asks, then /reload once more." |
+| File newer, your `queueId` absent from `runs`, `selftest.queue.id` is not yours | The queue loaded after this write and may be waiting, running or done | "Click Run on the ClientProbe panel if it asks, then /reload once more." |
 | `refused.queueId` is your id | The addon refused the queue | Fix the cause in `refused.reason` |
 | A run with your `queueId` | Done | Nothing. Read it. |
 
@@ -92,7 +92,7 @@ The probe runs in its own environment. It gets the Lua base functions, copies of
 | `secret` | A value or the error message was a secret value. This means "not now" (instance, encounter, combat or test mode), not "broken". Ask again outside the instance. |
 | `error` | Compile error or runtime error. `error` holds the message. |
 | `blocked` | The chunk called a name that exists but is not allowed. `error` names it. |
-| `skipped` | The run stopped first: the player typed /cprobe stop, or the run passed 256 KiB. |
+| `skipped` | The run stopped first: the player clicked Stop, or the run passed 256 KiB. |
 
 Values that JSON-like text cannot hold come as tagged tables: `{ __t = "nil" }` keeps a position in the return list, `{ __t = "number", v = "nan" }` (or `"inf"`, `"-inf"`), `{ __t = "secret" }`, `{ __t = "function" }`, `{ __t = "userdata" }`, `{ __t = "frame" }`, `{ __t = "cycle" }`, `{ __t = "depth" }` (deeper than 6 tables), `{ __t = "cut" }` (after the 16 KiB result cap). A table with more than 200 keys keeps 200 and counts the rest in `__more`. Strings stop at 2 KiB.
 
