@@ -15,6 +15,7 @@ QueueFile.MAX_QUEUE = 131072
 QueueFile.MAX_NOTE = 200
 QueueFile.MAX_LABEL = 80
 QueueFile.MAX_REASON = 120
+QueueFile.MAX_ACTION_NAME = 40
 QueueFile.MAX_DELAY = 30
 QueueFile.MAX_PRELOAD = 200
 
@@ -227,8 +228,15 @@ function QueueFile.check(q)
 		end
 		for i, a in ipairs(q.actions) do
 			local where = "actions[" .. i .. "]"
-			if type(a) ~= "table" or type(a.action) ~= "string" or a.action == "" or hasControl(a.action) then
-				return nil, where .. ".action must name an action"
+			if
+				type(a) ~= "table"
+				or type(a.action) ~= "string"
+				or a.action == ""
+				or #a.action > QueueFile.MAX_ACTION_NAME
+				or hasControl(a.action)
+			then
+				return nil,
+					where .. ".action must name an action in at most " .. QueueFile.MAX_ACTION_NAME .. " characters"
 			end
 			if
 				a.reason ~= nil

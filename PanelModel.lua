@@ -289,18 +289,6 @@ function Model.rows(state, q, run)
 	return rows
 end
 
--- The action requests a queue carries, as lines for the panel. Step 3 turns them into buttons.
-function Model.actionLines(q)
-	local out = {}
-	for _, a in ipairs(q and q.actions or {}) do
-		out[#out + 1] = ("Action request %s%s (actions arrive in a later version)"):format(
-			Model.text(a.action),
-			a.reason and (': "' .. Model.text(a.reason) .. '"') or ""
-		)
-	end
-	return out
-end
-
 -- ---------------------------------------------------------------------------------------------------------
 -- Diagnostics: the selftest, the settings and the last run's counts and problems. No code, no values.
 -- ---------------------------------------------------------------------------------------------------------

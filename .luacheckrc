@@ -21,7 +21,8 @@ else
 	-- CI in this repo runs standalone: every global the addon touches must be here.
 	read_globals = {
 		"CreateFrame", "C_AddOns", "C_CVar", "C_Item", "C_Spell", "C_Secrets", "GetBuildInfo", "WOW_PROJECT_ID",
-		"date", "GetTime", "debugprofilestop", "issecretvalue", "issecrettable", "UIParent", "CopyToClipboard",
+		"date", "GetTime", "debugprofilestop", "issecretvalue", "issecrettable", "UIParent",
+		"C_UI", "Screenshot", "InCombatLockdown",
 	}
 end
 read_globals[#read_globals + 1] = "DEFAULT_CHAT_FRAME"

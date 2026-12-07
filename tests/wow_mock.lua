@@ -10,6 +10,7 @@ local FILES = {
 	"Sandbox.lua",
 	"QueueFile.lua",
 	"PanelModel.lua",
+	"Actions.lua",
 	"Core.lua",
 }
 
@@ -75,8 +76,27 @@ function M.install()
 		GetCVar = function(name)
 			return M.cvars[name]
 		end,
-		SetCVar = function() end,
+		SetCVar = function(name, value)
+			M.calls[#M.calls + 1] = "SetCVar " .. name .. " " .. tostring(value)
+			if M.cvarLocked then
+				return false
+			end
+			M.cvars[name] = value
+			return true
+		end,
 	}
+	M.calls, M.combat, M.cvarLocked = {}, false, false
+	_G.InCombatLockdown = function()
+		return M.combat
+	end
+	_G.C_UI = {
+		Reload = function()
+			M.calls[#M.calls + 1] = "Reload"
+		end,
+	}
+	_G.Screenshot = function()
+		M.calls[#M.calls + 1] = "Screenshot"
+	end
 	_G.C_Item = {
 		GetItemInfo = function(id)
 			return "Item " .. id, "|cffffffff|Hitem:" .. id .. "|h[Item]|h|r", 1
@@ -127,7 +147,10 @@ function M.install()
 	_G.Enum = { ItemQuality = { Poor = 0, Common = 1 } }
 	_G.ITEM_QUALITY0_DESC = "Poor"
 	_G.UIParent = { [0] = newproxy() }
-	_G.ToggleCharacter = function() end -- a FrameXML Lua function
+	_G.ToggleCharacter = function(tab) -- a FrameXML Lua function
+		M.calls[#M.calls + 1] = "ToggleCharacter " .. tostring(tab)
+	end
+	_G.ToggleAllBags = nil -- a panel function this client lacks
 	_G.ItemMixin = {} -- a FrameXML mixin
 	_G.ClientProbeDB = nil
 	_G.ClientProbe = nil

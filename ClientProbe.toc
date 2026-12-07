@@ -16,6 +16,7 @@ Data\Allow.lua
 Sandbox.lua
 QueueFile.lua
 PanelModel.lua
+Actions.lua
 Panel.lua
 Core.lua
 Queue.lua

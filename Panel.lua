@@ -172,16 +172,116 @@ local function showDiagnostics(text)
 		diag.edit = edit
 	end
 	diag.text = text
-	local ok, err = pcall(CopyToClipboard, text)
-	if ok then
-		diag.hint:SetText("Sent to the clipboard. The text is also selected below: Ctrl+C copies it again.")
-	else
-		diag.hint:SetText("The clipboard refused it (" .. Model.text(err) .. "). Press Ctrl+C to copy the text below.")
-	end
+	-- CopyToClipboard is protected on Forever (HasRestrictions): an addon's call is forbidden and logged as taint
+	-- even from a click, and pcall does not see it fail. So the text is only selected for the player's Ctrl+C.
+	diag.hint:SetText("The text below is selected. Press Ctrl+C to copy it.")
 	diag.edit:SetText(text)
 	diag:Show()
 	diag.edit:SetFocus()
 	diag.edit:HighlightText()
+end
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Action buttons
+-- ---------------------------------------------------------------------------------------------------------
+local ACTION_ROW = 24
+local requestRows = {}
+
+-- A button that runs the action its data names, once per click. data comes from Actions.fixed/requestRows.
+local function actionButton(parent, width)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 22)
+	b:SetScript("OnClick", function(self)
+		local d = self.data
+		if d and d.enabled then
+			ns.guard("action " .. d.name, ns.action, d.name, d.args, d.fromRequest == true)
+		end
+	end)
+	return b
+end
+
+local function applyButton(b, d)
+	b.data = d
+	b:SetText(d.label)
+	b:SetEnabled(d.enabled)
+end
+
+local function getRequestRow(i)
+	local row = requestRows[i]
+	if row then
+		return row
+	end
+	row = {}
+	row.button = actionButton(ui.actions, 200)
+	row.text = fontString(ui.actions, "GameFontHighlightSmall", WIDTH - 2 * PAD - 208)
+	-- Text hangs from the button's top right, so a wrapped reason grows downward into the height the row
+	-- reserves (the row's button sits at the top of that height).
+	row.text:SetPoint("TOPLEFT", row.button, "TOPRIGHT", 8, -4)
+	row.refusal = fontString(ui.actions, "GameFontRedSmall", WIDTH - 2 * PAD)
+	requestRows[i] = row
+	return row
+end
+
+-- ctx: view().actions. Lays out bottom up: fixed row, its note, then the requests in reverse, then their title.
+local function layoutActions(ctx)
+	local Actions = ns.Actions
+	local notes = {}
+	for i, d in ipairs(Actions.fixed(ctx)) do
+		applyButton(ui.fixed[i], d)
+		if d.note and d.enabled then
+			notes[#notes + 1] = d.note
+		end
+	end
+	local y = ACTION_ROW + 2
+	ui.fixedNote:SetText(table.concat(notes, "\n"))
+	ui.fixedNote:SetShown(#notes > 0)
+	if #notes > 0 then
+		ui.fixedNote:ClearAllPoints()
+		ui.fixedNote:SetPoint("BOTTOMLEFT", ui.actions, "BOTTOMLEFT", 0, y)
+		y = y + ui.fixedNote:GetStringHeight() + 4
+	end
+	local list = Actions.requestRows(ctx.state, ctx.q, ctx)
+	for i = #list, 1, -1 do
+		local d, row = list[i], getRequestRow(i)
+		local h
+		if d.refused then
+			row.button:Hide()
+			row.button.data = nil
+			row.text:Hide()
+			row.refusal:SetText(d.note .. (d.reason and (" " .. d.reason) or ""))
+			row.refusal:ClearAllPoints()
+			row.refusal:SetPoint("BOTTOMLEFT", ui.actions, "BOTTOMLEFT", 0, y)
+			row.refusal:Show()
+			h = row.refusal:GetStringHeight()
+		else
+			row.refusal:Hide()
+			applyButton(row.button, d)
+			local words = {}
+			words[#words + 1] = d.reason
+			words[#words + 1] = d.note
+			row.text:SetText(table.concat(words, "  "))
+			row.text:Show()
+			h = math.max(ACTION_ROW, row.text:GetStringHeight() + 6)
+			-- Bottom-up layout: the button sits at the top of its row's height, the text wraps below it.
+			row.button:ClearAllPoints()
+			row.button:SetPoint("BOTTOMLEFT", ui.actions, "BOTTOMLEFT", 0, y + h - 22)
+			row.button:Show()
+		end
+		y = y + h + 2
+	end
+	for i = #list + 1, #requestRows do
+		requestRows[i].button:Hide()
+		requestRows[i].button.data = nil
+		requestRows[i].text:Hide()
+		requestRows[i].refusal:Hide()
+	end
+	ui.requestsTitle:SetShown(#list > 0)
+	if #list > 0 then
+		ui.requestsTitle:ClearAllPoints()
+		ui.requestsTitle:SetPoint("BOTTOMLEFT", ui.actions, "BOTTOMLEFT", 0, y + 2)
+		y = y + ui.requestsTitle:GetStringHeight() + 4
+	end
+	ui.actions:SetHeight(y)
 end
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -264,8 +364,25 @@ local function build()
 		ns.stop()
 	end)
 	ui.stop:SetPoint("BOTTOMLEFT", PAD, buttonsY)
-	ui.actions = fontString(frame, "GameFontDisableSmall", inner)
+	-- The action area: the assistant's requests on top, the fixed buttons in the bottom row. Every label comes
+	-- from Actions.lua; a request contributes only its name, checked args and its reason as quoted text.
+	ui.actions = CreateFrame("Frame", nil, frame)
 	ui.actions:SetPoint("BOTTOMLEFT", PAD, buttonsY + 28)
+	ui.actions:SetSize(inner, ACTION_ROW)
+	ui.fixed = {}
+	local widths = { 200, 200, 150 }
+	for i, w in ipairs(widths) do
+		local b = actionButton(ui.actions, w)
+		if i == 1 then
+			b:SetPoint("BOTTOMLEFT", 0, 0)
+		else
+			b:SetPoint("LEFT", ui.fixed[i - 1], "RIGHT", 8, 0)
+		end
+		ui.fixed[i] = b
+	end
+	ui.fixedNote = fontString(ui.actions, "GameFontNormalSmall", inner)
+	ui.requestsTitle = fontString(ui.actions, "GameFontNormalSmall", inner)
+	ui.requestsTitle:SetText("The assistant asks for:")
 
 	ui.scroll = CreateFrame("ScrollFrame", nil, frame, "ScrollFrameTemplate")
 	ui.content = CreateFrame("Frame", nil, ui.scroll)
@@ -322,7 +439,7 @@ function Panel.refresh()
 		end
 	end
 	setOrCollapse(ui.note, note)
-	ui.actions:SetText(table.concat(Model.actionLines(v.state == "awaiting-click" and v.q or nil), "\n"))
+	layoutActions(v.actions)
 	stackTop()
 
 	local review = v.state == "awaiting-click"
