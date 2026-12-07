@@ -49,6 +49,12 @@ class ShapeOk(unittest.TestCase):
         )
         self.assertEqual(lint(text)[0], [])
 
+    def test_crlf_and_latin1_digits(self):
+        self.assertEqual(lint(GOOD.replace("\n", "\r\n"))[0], [])
+        self.assertEqual(lint(queue('\tnote = "a\\\r\nb",\n\tprobes = {},'))[0], ["note must be one line of at most 200 characters"])
+        self.assertIn("unexpected character", lint(queue("\t\xb2 = 1,\n\tprobes = {},"))[0][0])
+        self.assertIn("not Lua 5.1", lint(queue('\tnote = "\\\xb2",\n\tprobes = {},'))[0][0])
+
     def test_negative_number_and_bom_pass(self):
         errors, _ = lint("\xef\xbb\xbf" + queue("\tdelay = -0,\n\tprobes = {},"))
         self.assertEqual(errors, [])

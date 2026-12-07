@@ -403,7 +403,12 @@ def check(args, kept: list[str], dropped: dict[str, str]) -> int:
             continue
         queue = cprobe.parse_queue_file(text)
         for probe in queue.get("probes").as_list():
-            for name in sorted(probe_calls(probe.get("code"))):
+            try:
+                calls = probe_calls(probe.get("code"))
+            except cprobe.LuaError as e:
+                failures.append(f"the example at {where}, probe {probe.get('id')}, has code that does not lex: {e}")
+                continue
+            for name in sorted(calls):
                 if name in base:
                     continue
                 if name not in client_c:

@@ -69,6 +69,7 @@ _SYMBOLS = ("...", "..", "==", "~=", "<=", ">=", "+", "-", "*", "/", "%", "^", "
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _NUMBER = re.compile(r"0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 _LONG_OPEN = re.compile(r"\[(=*)\[")
+_DIGITS = "0123456789"  # str.isdigit() also takes latin-1 superscripts such as "²"
 _ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v", "\\": "\\", '"': '"',
             "'": "'", "\n": "\n"}  # fmt: skip
 
@@ -118,15 +119,20 @@ def _short_string(text: str, pos: int, line: int):
             return "".join(out), i + 1
         if c == "\\":
             n = text[i + 1 : i + 2]
-            if n.isdigit():
+            if n and n in _DIGITS:
                 j = i + 1
-                while j < len(text) and j < i + 4 and text[j].isdigit():
+                while j < len(text) and j < i + 4 and text[j] in _DIGITS:
                     j += 1
                 byte = int(text[i + 1 : j])
                 if byte > 255:
                     raise LuaError(f"line {line}: escape \\{byte} is above 255")
                 out.append(chr(byte))
                 i = j
+                continue
+            if n == "\r" and text[i + 2 : i + 3] == "\n":  # backslash-newline in a file saved with CRLF
+                out.append("\n")
+                line += 1
+                i += 3
                 continue
             if n not in _ESCAPES:
                 raise LuaError(f"line {line}: escape \\{n} is not Lua 5.1 (no \\x, \\u or \\z)")
@@ -165,7 +171,7 @@ def lex(text: str) -> list:
             toks.append(Token("string", value, line))
             line += text.count("\n", pos, end)
             pos = end
-        elif c.isdigit() or (c == "." and text[pos + 1 : pos + 2].isdigit()):
+        elif c in _DIGITS or (c == "." and text[pos + 1 : pos + 2] in _DIGITS and pos + 1 < n):
             m = _NUMBER.match(text, pos)
             raw = m.group(0)
             if _NAME.match(text, m.end()):
@@ -484,9 +490,11 @@ def _lua_list(path: str, marker: str) -> set:
     except OSError:
         return set()
     at = text.find(marker)
-    if at < 0:
+    start = text.find("{", at) if at >= 0 else -1
+    end = text.find("\n}", start) if start >= 0 else -1  # the list's closing brace starts a line
+    if end < 0:
         return set()
-    body = text[text.index("{", at) : text.index("}", at)]
+    body = text[start:end]
     return set(re.findall(r'"([^"]+)"', body))
 
 
