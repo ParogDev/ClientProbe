@@ -365,7 +365,7 @@ function Sandbox.runProbe(probe, run)
 		rec.n, rec.values = 0, {}
 		if Serialize.isSecret(err) then
 			rec.status, rec.error = "secret", "secret error message"
-		elseif blocked then
+		elseif blocked and type(err) == "string" and err:sub(1, 9) == "blocked: " then
 			rec.status, rec.error = "blocked", blockedMessage(blocked)
 		else
 			rec.status = "error"

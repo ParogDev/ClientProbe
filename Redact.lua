@@ -5,25 +5,35 @@ local _, ns = ...
 local Redact = {}
 ns.Redact = Redact
 
-local function isWordByte(b)
+local function isAsciiWord(b)
 	return b
 		and (
 			(b >= 48 and b <= 57) -- 0-9
 			or (b >= 65 and b <= 90) -- A-Z
 			or (b >= 97 and b <= 122) -- a-z
 			or b == 95 -- _
-			or b >= 128 -- any byte of a multi-byte UTF-8 character
 		)
+end
+
+-- A neighbour byte joins the name into a longer word when it is an ASCII letter, or when it is part of a
+-- multi-byte character and the name's own edge is ASCII ("Zo" inside "Zoë"). A name whose edge is itself
+-- multi-byte (a CJK or accented name) is replaced even next to other multi-byte text, so it never leaks.
+local function joins(neighbour, edge)
+	if not neighbour then
+		return false
+	end
+	return isAsciiWord(neighbour) or (neighbour >= 128 and edge < 128)
 end
 
 local function replaceWord(s, word, tag)
 	local out, pos = {}, 1
+	local first, last = word:byte(1), word:byte(#word)
 	while true do
 		local i, j = s:find(word, pos, true)
 		if not i then
 			break
 		end
-		if not isWordByte(s:byte(i - 1)) and not isWordByte(s:byte(j + 1)) then
+		if not joins(s:byte(i - 1), first) and not joins(s:byte(j + 1), last) then
 			out[#out + 1] = s:sub(pos, i - 1)
 			out[#out + 1] = tag
 		else

@@ -64,6 +64,19 @@ describe("queue file", function()
 		assert.is_table((Q.check(queue({ actions = { { action = "screenshot", reason = "see bags" } } }))))
 	end)
 
+	it("refuses long or malformed preload lists instead of throwing", function()
+		local ids = {}
+		for i = 1, 10000 do
+			ids[i] = i
+		end
+		local q, reason = Q.check(queue({ preload = { items = ids } }))
+		assert.is_nil(q)
+		assert.truthy(reason:find("the most is 200", 1, true))
+		assert.is_nil((Q.check(queue({ preload = { spells = { 1.5 } } }))))
+		assert.is_nil((Q.check(queue({ preload = { items = { -3 } } }))))
+		assert.are.same({ 2589 }, Q.check(queue({ preload = { items = { 2589 } } })).preload.items)
+	end)
+
 	it("lists unknown fields instead of refusing", function()
 		local q = Q.check(queue({ colour = "red", probes = { { id = "a", label = "a", code = "return 1", x = 1 } } }))
 		assert.are.same({ "colour", "probes[1].x" }, q.ignoredFields)
