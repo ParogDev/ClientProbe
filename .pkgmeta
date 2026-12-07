@@ -1,0 +1,15 @@
+package-as: ClientProbe
+
+# Ship the hand-written CHANGELOG.md instead of the packager's dump of commit messages.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# LLM.md ships in the zip on purpose: it is where an assistant looking at the addon folder finds the protocol.
+ignore:
+  - tests
+  - tools
+  - .github
+  - .luacheckrc
+  - .stylua.toml
+  - .busted

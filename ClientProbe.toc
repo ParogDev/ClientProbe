@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: ClientProbe
+## Notes: Client inspector for developers and curious players, built for LLM assistants. Runs read-only Lua questions from Queue.lua after you approve them (/cprobe).
+## Author: ParogDev
+## Version: @project-version@
+## SavedVariables: ClientProbeDB
+## X-Game: forever
+## X-Website: https://github.com/ParogDev/ClientProbe
+## X-License: MIT
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_02
+
+Serialize.lua
+Redact.lua
+Data\Deny.lua
+Data\Allow.lua
+Sandbox.lua
+QueueFile.lua
+Core.lua
+Queue.lua

@@ -1,0 +1,68 @@
+# ClientProbe
+
+Client inspector for developers and curious players, built for LLM assistants. World of Warcraft: Forever only.
+
+An assistant such as Claude Code or Cursor writes Lua questions into `Queue.lua`. You reload, read the questions and approve them. ClientProbe runs them read-only and saves the answers in its SavedVariables file, where the assistant reads them after your next reload.
+
+The protocol for assistants is in [LLM.md](LLM.md). Point your assistant at it.
+
+## Using it
+
+1. Ask your assistant something about the game client. It writes `Queue.lua`.
+2. `/reload`. ClientProbe says how many new probes are waiting.
+3. `/cprobe show` prints each probe's label and its full code. Labels can lie, so read the code.
+4. `/cprobe run` runs them, one per frame. `/cprobe discard` runs nothing.
+5. When it says the probes ran, `/reload` once more. That writes the results to disk.
+
+A queue you approved before runs again at each reload without asking, as long as its probes are unchanged. `/cprobe ask on` makes it ask every time.
+
+| Command | What it does |
+|---|---|
+| `/cprobe` | Where things stand and the last run's counts |
+| `/cprobe show` | The waiting probes with their code |
+| `/cprobe run` | Approve and run the waiting probes |
+| `/cprobe discard` | Drop the waiting probes |
+| `/cprobe stop` | Stop a run; the rest is marked skipped |
+| `/cprobe clear` | Delete saved results |
+| `/cprobe redact on\|off` | Hide your names in results (on by default) |
+| `/cprobe ask on\|off` | Ask before every run, even of an approved queue |
+| `/cprobe login on\|off` | Say at login that probes are waiting |
+
+`/clientprobe` works too. A window with buttons replaces these commands in a later version.
+
+## What it never does
+
+- It never sends keyboard or mouse input and never presses a button for you.
+- It never casts, moves, targets, buys, sells, mails, trades or sends chat.
+- It never reads the game's memory or files. It uses the addon API every addon uses.
+- It never talks to the network. No telemetry, no update check, no usage counts.
+- It never runs a queue you have not seen, unless it is the same queue you approved before.
+- It never does more than one action per click.
+
+## How the sandbox works
+
+Each probe is compiled with `loadstring` and runs with its own environment (`setfenv`). It cannot see `_G`, this addon or its saved data. Client functions come from `Data/Allow.lua`: functions whose names start with a read verb (`Get`, `Is`, `Has`, `Can`, `Unit` and a few more), minus a denylist (`Data/Deny.lua`) of chat, mail, trade, auction, macro, CVar writes, timers, frames and the like. `tools/gen_allow.py` builds the list from the client's API dump. A name that exists but is not allowed fails with `blocked: <name> is not on the read allowlist`.
+
+Limits you should know about:
+
+- A probe with an endless loop freezes the client. Lua in the client has no way to interrupt it. You would have to close the game, and the queue then asks for approval again. If an approved queue freezes, empty `Queue.lua` or disable the addon at character select.
+- `Queue.lua` is an addon file. Anything written outside its one table runs with the addon's rights before you see it. The approval step protects you from a tricked assistant. It does not protect you from a program that writes arbitrary files into your AddOns folder.
+- Redaction hides names it can find when the run starts: yours, your realm and guild, your target, focus, mouseover, party and raid. A name a probe reads from somewhere else, such as an item's crafter, is not hidden.
+
+## Results
+
+Results live in `WTF\Account\<ACCOUNT>\SavedVariables\ClientProbe.lua`. The file keeps at most 5 runs and drops the oldest. Secret values (Forever hides many values in instances and combat) are stored as markers, never as the value. Test that path in town with `/console addonChatRestrictionsForced 1`, and `0` to turn it off.
+
+## Development
+
+`busted` tests cover the sandbox (one test per denylist row), the serialiser's caps and cycles, redaction, queue checks and the fingerprint. CI runs luacheck, busted and stylua. Regenerate the allowlist with:
+
+```
+python tools/gen_allow.py --global-api <BlizzardInterfaceResources>/Resources/GlobalAPI.lua --docs <wow-ui-source>/Interface/AddOns/Blizzard_APIDocumentationGenerated
+```
+
+Review the diff of `Data/Allow.lua` before you commit it. A read verb is a hint, not proof.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
