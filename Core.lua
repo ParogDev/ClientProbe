@@ -250,7 +250,20 @@ local function step()
 	end
 	local p = run.q.probes[run.index]
 	run.index = run.index + 1
-	local res, size = Sandbox.runProbe(p, run.sandbox)
+	-- A probe can return a value whose __tostring throws; the probe must still get a row and a count.
+	local ok, res, size = pcall(Sandbox.runProbe, p, run.sandbox)
+	if not ok then
+		local why = (type(res) == "string" and not ns.Serialize.isSecret(res)) and res or "a value of unknown type"
+		res = {
+			id = p.id,
+			label = p.label,
+			status = "error",
+			n = 0,
+			values = {},
+			error = "the result could not be stored: " .. (ns.Serialize.cut(why, 500)),
+		}
+		size = 600
+	end
 	run.bytes = run.bytes + size
 	local rec = run.rec
 	rec.probes[#rec.probes + 1] = res
@@ -374,6 +387,7 @@ local function show()
 	if q.note then
 		say('Note from the assistant: "' .. plain(q.note) .. '"')
 	end
+	say("Read the code. A loop that never ends freezes the game, and nothing can stop it once it runs.")
 	for i, p in ipairs(q.probes) do
 		say(("%d. [%s] %s"):format(i, plain(p.id), plain(p.label)))
 		for line in (p.code .. "\n"):gmatch("([^\n]*)\n") do

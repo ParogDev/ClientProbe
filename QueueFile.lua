@@ -14,6 +14,7 @@ QueueFile.MAX_NOTE = 200
 QueueFile.MAX_LABEL = 80
 QueueFile.MAX_REASON = 120
 QueueFile.MAX_DELAY = 30
+QueueFile.MAX_PRELOAD = 200
 
 local KNOWN = {
 	queue = {
@@ -77,14 +78,25 @@ local function checkIdList(list, what)
 		return nil
 	end
 	if not isList(list) then
-		return what .. " must be a list of numbers"
+		return what .. " must be a list of ids"
+	end
+	if #list > QueueFile.MAX_PRELOAD then
+		return ("%s holds %d ids; the most is %d"):format(what, #list, QueueFile.MAX_PRELOAD)
 	end
 	for _, v in ipairs(list) do
-		if type(v) ~= "number" then
-			return what .. " must be a list of numbers"
+		if type(v) ~= "number" or v < 1 or v % 1 ~= 0 then
+			return what .. " must be a list of positive whole numbers"
 		end
 	end
 	return nil
+end
+
+local function copyList(list)
+	local out = {}
+	for i, v in ipairs(list or {}) do
+		out[i] = v
+	end
+	return out
 end
 
 local function checkArgs(args, where)
@@ -146,8 +158,8 @@ function QueueFile.check(q)
 		if err then
 			return nil, err
 		end
-		preload.items = { unpack(q.preload.items or {}) }
-		preload.spells = { unpack(q.preload.spells or {}) }
+		preload.items = copyList(q.preload.items)
+		preload.spells = copyList(q.preload.spells)
 	end
 	if not isList(q.probes) then
 		return nil, "probes must be a list"

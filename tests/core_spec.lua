@@ -100,6 +100,28 @@ describe("core", function()
 		assert.are.equal(4, ns.db.runs[1].counts.skipped)
 	end)
 
+	it("keeps a row and a count for a probe whose result throws when stored", function()
+		local q = {
+			format = 1,
+			id = "q-throw",
+			probes = {
+				{
+					id = "bad",
+					label = "throwing tostring",
+					code = "error(setmetatable({}, { __tostring = function() error('boom') end }))",
+				},
+				{ id = "after", label = "next probe", code = "return 1" },
+			},
+		}
+		local ns = boot(q)
+		ns.slash("run")
+		assert.is_true(mock.frames_until_idle())
+		local run = ns.db.runs[1]
+		assert.are.equal("error", run.probes[1].status)
+		assert.are.equal("ok", run.probes[2].status)
+		assert.are.equal(1, run.counts.error)
+	end)
+
 	it("keeps at most 5 runs and drops the oldest", function()
 		local ns = mock.load()
 		local db = ns.initDB({})

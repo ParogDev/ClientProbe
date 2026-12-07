@@ -160,6 +160,11 @@ describe("sandbox", function()
 		assert.truthy(rec.problems[1]:find("C_ChatInfo.SendChatMessage", 1, true))
 	end)
 
+	it("reports a later real error as error, not blocked", function()
+		local rec = probe("pcall(Screenshot); local t = nil; return t.x")
+		assert.are.equal("error", rec.status)
+	end)
+
 	it("returns secret status for a secret value and for a secret error", function()
 		_G.SecretThing = nil
 		_G.UnitHealth = function()

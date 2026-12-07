@@ -20,6 +20,12 @@ describe("redaction", function()
 		assert.are.equal("hi <player>!", r2("hi Zo\195\171!"))
 	end)
 
+	it("replaces a multi-byte name next to other multi-byte text", function()
+		local name = "\230\152\142\230\152\159" -- two CJK characters
+		local r = ns.Redact.build({ { word = name, tag = "<player>" } })
+		assert.are.equal("\228\189\160<player>\228\189\160", r("\228\189\160" .. name .. "\228\189\160"))
+	end)
+
 	it("replaces player GUIDs", function()
 		local r = ns.Redact.build({})
 		assert.are.equal("guid <player-guid> end", r("guid Player-4372-0ABCDEF1 end"))
