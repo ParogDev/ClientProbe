@@ -43,10 +43,12 @@ MAX_LABEL = 80
 MAX_REASON = 120
 MAX_DELAY = 30
 MAX_PRELOAD = 200
+MAX_WATCH_SPELLS = 40
 MAX_FILE = 131072  # the spec's "Queue file 128 KiB"
 
 KNOWN = {
-    "queue": {"format", "id", "note", "ack", "delay", "preload", "probes", "actions"},
+    "queue": {"format", "id", "note", "ack", "delay", "preload", "probes", "actions", "watch"},
+    "watch": {"spells"},
     "probe": {"id", "label", "code"},
     "action": {"action", "args", "reason"},
     "preload": {"items", "spells"},
@@ -405,6 +407,20 @@ def check_queue(q: LuaTable) -> tuple[list, list]:
                     errors.append(f"{name} holds {len(ids.items)} ids; the most is {MAX_PRELOAD}")
                 elif not all(isinstance(v, int) and not isinstance(v, bool) and v >= 1 for v in ids.as_list()):
                     errors.append(f"{name} must be a list of positive whole numbers")
+    watch = q.get("watch")
+    if watch is not None:
+        if not isinstance(watch, LuaTable):
+            errors.append("watch must be a table with spells")
+        else:
+            _unknown(watch, KNOWN["watch"], "watch.", unknown)
+            ids = watch.get("spells")
+            if ids is not None:
+                if not isinstance(ids, LuaTable) or not ids.is_list():
+                    errors.append("watch.spells must be a list of ids")
+                elif len(ids.items) > MAX_WATCH_SPELLS:
+                    errors.append(f"watch.spells holds {len(ids.items)} ids; the most is {MAX_WATCH_SPELLS}")
+                elif not all(isinstance(v, int) and not isinstance(v, bool) and v >= 1 for v in ids.as_list()):
+                    errors.append("watch.spells must be a list of positive whole numbers")
     total = len(note) if isinstance(note, str) else 0
     probes = q.get("probes")
     if not isinstance(probes, LuaTable) or not probes.is_list():

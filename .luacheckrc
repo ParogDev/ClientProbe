@@ -23,6 +23,8 @@ else
 		"CreateFrame", "C_AddOns", "C_CVar", "C_Item", "C_Spell", "C_Secrets", "GetBuildInfo", "WOW_PROJECT_ID",
 		"date", "GetTime", "debugprofilestop", "issecretvalue", "issecrettable", "UIParent",
 		"C_UI", "Screenshot", "InCombatLockdown",
+		"C_UnitAuras", "C_ChatInfo", "IsInInstance", "UnitExists", "UnitCastingInfo", "UnitChannelInfo",
+		"UnitInParty", "Ambiguate",
 	}
 end
 read_globals[#read_globals + 1] = "DEFAULT_CHAT_FRAME"

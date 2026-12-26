@@ -252,6 +252,23 @@ function Model.detail(res)
 	return (ns.Serialize.cut(s, Model.MAX_ROW_TEXT))
 end
 
+-- What the watch does, in the words the player approves. The watch is addon code, so there is no code to show:
+-- the text says what it counts and what it never stores.
+function Model.watchText(watch)
+	local ids = {}
+	for i, id in ipairs(watch.spells or {}) do
+		ids[i] = tostring(id)
+	end
+	return table.concat({
+		"The queue asks for the party-signals watch. It is part of the addon, not code from the queue.",
+		"Until the next reload it counts, for party1 to party4, whether their buffs, casts and cast events",
+		"can be read or arrive secret, in and out of combat, and whether party chat and whispers arrive",
+		"with secret text and sender.",
+		"It stores counts and spell ids. It never stores a name, a GUID or chat text, and it sends nothing.",
+		"Spell ids asked about: " .. (#ids > 0 and table.concat(ids, ", ") or "none") .. ".",
+	}, "\n")
+end
+
 -- Rows for the probe list. Review mode lists the queue with full code; otherwise the run in memory (with the
 -- probes it has not reached as waiting), else the last run from disk.
 -- Returns list of { id, title, status, ms, body, review }.
@@ -263,6 +280,14 @@ function Model.rows(state, q, run)
 				id = p.id,
 				title = ("%d. %s  |cff888888[%s]|r"):format(i, Model.text(p.label), Model.text(p.id)),
 				body = Model.code(p.code),
+				review = true,
+			}
+		end
+		if q.watch then
+			rows[#rows + 1] = {
+				id = "watch",
+				title = ("%d. Watch: party signals"):format(#rows + 1),
+				body = Model.code(Model.watchText(q.watch)),
 				review = true,
 			}
 		end
