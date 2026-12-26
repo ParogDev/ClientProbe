@@ -175,6 +175,27 @@ describe("party-signals watch", function()
 		assert.are.same({ aura = "2", cast = "2", cooldown = "1" }, watch.secrecy[12042])
 	end)
 
+	it("carries its counts over a reload of the same queue", function()
+		local ns, watch, frame = started()
+		frame._OnUpdate(frame, 2)
+		local saved = ns.db
+		saved.runs[1].watch.contexts.world.cast = nil -- a table the saved file lost
+		ns = mock.load(QUEUE)
+		client()
+		_G.ClientProbeDB = saved
+		mock.fire("ADDON_LOADED", "ClientProbe")
+		mock.fire("PLAYER_ENTERING_WORLD")
+		local again = ns.db.runs[2].watch
+		assert.are.equal("unchanged", ns.db.runs[2].approval)
+		assert.is_nil(ns.db.runs[1].watch)
+		assert.are.equal(2, again.sessions)
+		assert.are.equal(watch.startedAt, again.startedAt)
+		ns.Watch.frame._OnUpdate(ns.Watch.frame, 2)
+		assert.are.equal(2, again.contexts.world.n.samples)
+		assert.are.equal(2, again.samples)
+		assert.are.same({}, again.contexts.world.cast)
+	end)
+
 	it("says a restart is needed when the file is not loaded", function()
 		local ns = boot()
 		ns.Watch = nil

@@ -298,8 +298,17 @@ function ns.startRun(approval)
 	end
 	if q.watch then
 		-- The record is filled until the session ends, so the reload that saves the run saves the watch too.
+		-- An unchanged queue runs again at every load: its newest run takes over the counts of the run before.
 		if ns.Watch then
-			rec.watch = ns.Watch.start(q.watch)
+			local prior
+			for i = #db.runs, 1, -1 do
+				local old = db.runs[i]
+				if old.queueId == q.id and old.fingerprint == queue.fingerprint and type(old.watch) == "table" then
+					prior, old.watch = old.watch, nil
+					break
+				end
+			end
+			rec.watch = ns.Watch.start(q.watch, prior)
 			say("The party-signals watch is on until the next /reload. It stores counts and spell ids only.")
 		else
 			local line = "Watch.lua is not loaded. Restart the game client: a /reload does not load a new file."

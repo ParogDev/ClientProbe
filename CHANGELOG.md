@@ -7,6 +7,7 @@ Allowlist: unchanged. Action menu: unchanged. New: the party-signals watch. This
 - A queue can ask for the party-signals watch with `watch = { spells = { ... } }` (at most 40 spell ids). The panel lists the request with the probes, and it needs the same Run click as they do.
 - The watch is addon code with a fixed output. Until the next reload it counts whether party members' buffs, cast bars and cast events can be read or arrive secret, in and out of combat and by place, and whether whispers and party chat arrive with secret text and sender.
 - It stores counts and spell ids in the run, under `watch`. It never stores a name, a GUID or chat text, and it sends nothing.
+- An approved queue runs again at every load. Its newest run takes over the watch's counts from the run before, so a reload between the fight and the read loses nothing.
 - A queue that holds only a watch request still waits for the click.
 - `cprobe.py lint` checks the `watch` field. `/cprobe status` adds a line with the watch's samples by place.
 

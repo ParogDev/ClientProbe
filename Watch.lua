@@ -140,9 +140,15 @@ end
 local function context(rec)
 	local key = Watch.contextKey()
 	local c = rec.contexts[key]
-	if not c then
-		c = { n = {}, cast = {}, auraData = {}, auraEvent = {} }
+	if type(c) ~= "table" then
+		c = {}
 		rec.contexts[key] = c
+	end
+	-- A record carried over from the saved file is filled in, in case it lost a table on the way.
+	for _, k in ipairs({ "n", "cast", "auraData", "auraEvent" }) do
+		if type(c[k]) ~= "table" then
+			c[k] = {}
+		end
 	end
 	return c
 end
@@ -369,17 +375,27 @@ function Watch.stop()
 end
 
 -- Starts the watch for a checked queue's watch table and returns the record to store in the run.
-function Watch.start(spec)
+-- prior is the record the same queue filled in an earlier session: its counts are kept and added to, so a
+-- reload between the fight and the read does not lose them.
+function Watch.start(spec, prior)
 	Watch.stop()
 	local rec = {
 		name = Watch.NAME,
 		startedAt = date("%Y-%m-%d %H:%M:%S"),
+		sessions = 1,
 		spells = {},
 		secrecy = {},
 		contexts = {},
 		errors = {},
 		samples = 0,
 	}
+	if type(prior) == "table" and prior.name == Watch.NAME and type(prior.contexts) == "table" then
+		rec.startedAt = type(prior.startedAt) == "string" and prior.startedAt or rec.startedAt
+		rec.sessions = (tonumber(prior.sessions) or 1) + 1
+		rec.contexts = prior.contexts
+		rec.samples = tonumber(prior.samples) or 0
+		rec.lastSampleAt = prior.lastSampleAt
+	end
 	watched = {}
 	for i, id in ipairs(spec.spells or {}) do
 		rec.spells[i] = id
