@@ -551,7 +551,13 @@ function ns.clearResults()
 		return say("A run is in progress. Stop it first.")
 	end
 	ns.db.runs = {}
-	say("Results cleared.")
+	-- The watch's record went with its run: counting on would fill a table nothing saves.
+	if ns.Watch and ns.Watch.active() then
+		ns.Watch.stop()
+		say("Results cleared. The party-signals watch is off until the next reload.")
+	else
+		say("Results cleared.")
+	end
 	ns.changed()
 end
 function ns.setSetting(key, value)

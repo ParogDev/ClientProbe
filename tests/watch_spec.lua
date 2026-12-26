@@ -196,6 +196,46 @@ describe("party-signals watch", function()
 		assert.are.same({}, again.contexts.world.cast)
 	end)
 
+	it("keeps the error texts and an earlier stop when it carries over", function()
+		local ns, watch, frame = started()
+		_G.C_UnitAuras.GetUnitAuraInstanceIDs = function()
+			error("auras cannot be accessed", 0)
+		end
+		frame._OnUpdate(frame, 2)
+		watch.error = "sample: it stopped"
+		local saved = ns.db
+		ns = mock.load(QUEUE)
+		client()
+		_G.ClientProbeDB = saved
+		mock.fire("ADDON_LOADED", "ClientProbe")
+		mock.fire("PLAYER_ENTERING_WORLD")
+		local again = ns.db.runs[2].watch
+		assert.are.equal("auras cannot be accessed", again.errors.GetUnitAuraInstanceIDs)
+		assert.are.equal("sample: it stopped", again.priorError)
+		assert.is_nil(again.error)
+		assert.are.equal(again, ns.Watch.active())
+	end)
+
+	it("takes no pass while solo and none on the combat event itself", function()
+		local _, watch, frame = started()
+		world.units = {}
+		frame._OnUpdate(frame, 2)
+		assert.are.equal(0, watch.samples)
+		assert.is_nil(next(watch.contexts))
+		world.units = { party1 = true }
+		assert.is_nil(frame._events.PLAYER_REGEN_DISABLED)
+		frame._OnUpdate(frame, 2)
+		assert.are.equal(1, watch.contexts.world.n.samples)
+	end)
+
+	it("is switched off by Clear results, since its record is gone", function()
+		local ns = started()
+		assert.is_true(mock.frames_until_idle()) -- Clear results refuses while the probes still run
+		ns.slash("clear")
+		assert.is_nil(ns.Watch.active())
+		assert.are.equal(0, #ns.db.runs)
+	end)
+
 	it("says a restart is needed when the file is not loaded", function()
 		local ns = boot()
 		ns.Watch = nil
@@ -222,7 +262,7 @@ describe("party-signals watch", function()
 		world.bySpell = function(_, id)
 			return id == 10060 and { expirationTime = 99 } or nil
 		end
-		frame._OnEvent(frame, "PLAYER_REGEN_DISABLED")
+		frame._OnUpdate(frame, 2)
 		local fight = watch.contexts["party+combat"]
 		assert.are.equal(1, fight.n.samples)
 		assert.are.equal(2, fight.n["auraData.spellId.secret"])
@@ -330,7 +370,6 @@ describe("party-signals watch", function()
 
 	it("stops and says where when its own code fails", function()
 		local ns, watch, frame = started()
-		_G.UnitExists = nil
 		_G.C_Secrets = nil
 		frame._OnUpdate(frame, 2)
 		assert.truthy(watch.error:find("^sample: "))

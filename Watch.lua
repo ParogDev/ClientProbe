@@ -28,10 +28,9 @@ local EVENTS = {
 	"CHAT_MSG_WHISPER",
 	"CHAT_MSG_PARTY",
 	"CHAT_MSG_PARTY_LEADER",
-	"PLAYER_REGEN_DISABLED",
-	"PLAYER_REGEN_ENABLED",
-	"ZONE_CHANGED_NEW_AREA",
 }
+-- No pass is taken on PLAYER_REGEN_DISABLED: InCombatLockdown() is still false inside that event, so the pass
+-- would be filed as out of combat. The next timed pass, at most INTERVAL later, is filed correctly.
 
 local frame = CreateFrame("Frame")
 Watch.frame = frame
@@ -254,9 +253,18 @@ local function sampleUnit(rec, c, unit)
 	end
 end
 
--- One pass over the party. Called every INTERVAL seconds while a party member exists, and when combat
--- starts or ends.
+-- One pass over the party, every INTERVAL seconds. It counts only while a party member exists.
 function Watch.sample(rec)
+	local present = {}
+	for _, unit in ipairs(UNITS) do
+		local ok, exists = pcall(UnitExists, unit)
+		if ok and kind(exists) == "boolean" and exists then
+			present[#present + 1] = unit
+		end
+	end
+	if #present == 0 then
+		return -- solo: nothing to read, and the time is not counted
+	end
 	local c = context(rec)
 	bump(c.n, "samples")
 	rec.samples = rec.samples + 1
@@ -267,11 +275,8 @@ function Watch.sample(rec)
 	for _, id in ipairs(rec.spells) do
 		flag(rec, c, "spell." .. id .. ".auraSecret", "ShouldSpellAuraBeSecret", C_Secrets.ShouldSpellAuraBeSecret, id)
 	end
-	for _, unit in ipairs(UNITS) do
-		local ok, exists = pcall(UnitExists, unit)
-		if ok and kind(exists) == "boolean" and exists then
-			sampleUnit(rec, c, unit)
-		end
+	for _, unit in ipairs(present) do
+		sampleUnit(rec, c, unit)
 	end
 end
 
@@ -347,8 +352,6 @@ function Watch.event(rec, event, ...)
 		onCast(c, event:sub(16), ...)
 	elseif event:find("^CHAT_MSG_") then
 		onChat(rec, c, event:sub(10), ...)
-	else
-		Watch.sample(rec)
 	end
 end
 
@@ -395,6 +398,9 @@ function Watch.start(spec, prior)
 		rec.contexts = prior.contexts
 		rec.samples = tonumber(prior.samples) or 0
 		rec.lastSampleAt = prior.lastSampleAt
+		-- The error texts belong to the counts they explain, and an earlier stop is still worth knowing.
+		rec.errors = type(prior.errors) == "table" and prior.errors or rec.errors
+		rec.priorError = prior.error or prior.priorError
 	end
 	watched = {}
 	for i, id in ipairs(spec.spells or {}) do
@@ -402,12 +408,12 @@ function Watch.start(spec, prior)
 		watched[id] = true
 		-- 0 never secret, 1 always secret, 2 secret in some contexts (Enum.SecrecyLevel).
 		local level = {}
-		for field, fn in pairs({
-			aura = C_Secrets.GetSpellAuraSecrecy,
-			cast = C_Secrets.GetSpellCastSecrecy,
-			cooldown = C_Secrets.GetSpellCooldownSecrecy,
+		for field, name in pairs({
+			aura = "GetSpellAuraSecrecy",
+			cast = "GetSpellCastSecrecy",
+			cooldown = "GetSpellCooldownSecrecy",
 		}) do
-			local ok, v = try(rec, "GetSpell" .. field .. "Secrecy", fn, id)
+			local ok, v = try(rec, name, C_Secrets[name], id)
 			level[field] = ok and word(v) or "error"
 		end
 		rec.secrecy[id] = level

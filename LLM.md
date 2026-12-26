@@ -106,7 +106,7 @@ The run holds it under `watch`:
 | `contexts[place].n` | Tallies. The key says what was read and how it arrived, for example `auraData.spellId.secret = 14` or `ev.SUCCEEDED.spellID.number = 3`. `samples` is how many passes were taken there. |
 | `contexts[place].cast`, `.auraData`, `.auraEvent` | Spell ids that arrived readable there, with counts: from cast events and cast bars, from a unit's buff list, and from `UNIT_AURA`. At most 60 ids each. |
 | `errors[function]` | The first error a client function raised, by function name. |
-| `error` | Set when the watch stopped itself on an error in its own code. |
+| `error` | Set when the watch stopped itself on an error in its own code. `priorError` is the same from an earlier load. |
 | `samples`, `sessions`, `startedAt`, `lastSampleAt` | How much it saw. An approved queue runs again at every load, and the newest run takes over the counts of the one before, so the counts add up over `sessions` loads until you ack the queue or change it. |
 
 Tally keys: `auraIds.*` (the buff list of a unit: `table`, `secret`, `count.number`, `item.number`), `auraData.<field>.<kind>` (one buff's fields), `bySpell.*` (a buff asked for by spell id; `nil` there means absent or withheld, and `spell.<id>.auraSecret.true` in the same place says withheld), `casting.spellID.*` and `channel.spellID.*` (the cast bar), `ev.SUCCEEDED.*`, `ev.START.*`, `ev.CHANNEL_START.*`, `ev.AURA.*` (events), `chat.WHISPER.*`, `chat.PARTY.*` (text, sender and guid by kind, `senderInParty`), and `chatLockdown`, `restrictions`, `aurasSecret` (the client's own flags at each pass). A place with no samples was not visited: that is "not measured", not "secret".
