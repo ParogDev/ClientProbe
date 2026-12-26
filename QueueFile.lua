@@ -18,6 +18,7 @@ QueueFile.MAX_REASON = 120
 QueueFile.MAX_ACTION_NAME = 40
 QueueFile.MAX_DELAY = 30
 QueueFile.MAX_PRELOAD = 200
+QueueFile.MAX_WATCH_SPELLS = 40
 
 local KNOWN = {
 	queue = {
@@ -29,10 +30,12 @@ local KNOWN = {
 		preload = true,
 		probes = true,
 		actions = true,
+		watch = true,
 	},
 	probe = { id = true, label = true, code = true },
 	action = { action = true, args = true, reason = true },
 	preload = { items = true, spells = true },
+	watch = { spells = true },
 }
 
 local function validId(s)
@@ -101,15 +104,16 @@ local function formatRefusal(f)
 	return ("Queue.lua uses format %s. This ClientProbe understands format %d."):format(tostring(f), QueueFile.FORMAT)
 end
 
-local function checkIdList(list, what)
+local function checkIdList(list, what, most)
 	if list == nil then
 		return nil
 	end
 	if not isList(list) then
 		return what .. " must be a list of ids"
 	end
-	if #list > QueueFile.MAX_PRELOAD then
-		return ("%s holds %d ids; the most is %d"):format(what, #list, QueueFile.MAX_PRELOAD)
+	most = most or QueueFile.MAX_PRELOAD
+	if #list > most then
+		return ("%s holds %d ids; the most is %d"):format(what, #list, most)
 	end
 	for _, v in ipairs(list) do
 		if type(v) ~= "number" or v < 1 or v % 1 ~= 0 then
@@ -144,7 +148,7 @@ local function checkArgs(args, where)
 end
 
 -- Returns nil, reason for a refused queue, or a checked copy: { format, id, note, ack, delay, preload,
--- probes, actions, ignoredFields }.
+-- probes, actions, watch, ignoredFields }. watch is nil when the queue asks for none.
 function QueueFile.check(q)
 	if type(q) ~= "table" then
 		return nil, "queue file did not load"
@@ -258,6 +262,18 @@ function QueueFile.check(q)
 			actions[i] = { action = a.action, args = args, reason = a.reason }
 		end
 	end
+	local watch
+	if q.watch ~= nil then
+		if type(q.watch) ~= "table" then
+			return nil, "watch must be a table with spells"
+		end
+		unknownFields(q.watch, KNOWN.watch, "watch.", ignored)
+		local err = checkIdList(q.watch.spells, "watch.spells", QueueFile.MAX_WATCH_SPELLS)
+		if err then
+			return nil, err
+		end
+		watch = { spells = copyList(q.watch.spells) }
+	end
 	if total > QueueFile.MAX_QUEUE then
 		return nil, "the queue holds more than 128 KiB of text"
 	end
@@ -270,6 +286,7 @@ function QueueFile.check(q)
 		preload = preload,
 		probes = probes,
 		actions = actions,
+		watch = watch,
 		ignoredFields = capFields(ignored),
 	}
 end
@@ -279,7 +296,8 @@ local function field(s)
 	return #s .. ":" .. s .. "\n"
 end
 
--- The text the player approves: probe ids, labels and code, then the action requests, in order.
+-- The text the player approves: probe ids, labels and code, then the action requests, in order, then the
+-- watch request with its spell ids.
 -- id, note and ack are left out, so asking the same questions again needs no click. Length prefixes keep two
 -- different queues from joining into the same text.
 function QueueFile.canonical(q)
@@ -298,6 +316,13 @@ function QueueFile.canonical(q)
 			args[#args + 1] = field(k) .. field(type(a.args[k]) .. ":" .. tostring(a.args[k]))
 		end
 		out[#out + 1] = "action\n" .. field(a.action) .. field(#keys) .. table.concat(args) .. field(a.reason or "")
+	end
+	if q.watch then
+		local ids = {}
+		for i, id in ipairs(q.watch.spells) do
+			ids[i] = field(id)
+		end
+		out[#out + 1] = "watch\n" .. field(#ids) .. table.concat(ids)
 	end
 	return table.concat(out)
 end

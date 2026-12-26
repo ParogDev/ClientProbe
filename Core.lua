@@ -6,7 +6,7 @@ local ADDON, ns = ...
 
 local QueueFile, Sandbox, Redact = ns.QueueFile, ns.Sandbox, ns.Redact
 
-ns.VERSION = "0.3.0"
+ns.VERSION = "0.4.0"
 ns.FORMAT = 1
 ns.MAX_RUNS = 5
 ns.MAX_RUNS_BYTES = 1048576
@@ -125,7 +125,7 @@ function ns.loadQueue(db, raw)
 	db.refused = nil
 	queue.q = q
 	queue.acked = ns.applyAck(db, q.ack)
-	if #q.probes == 0 and #q.actions == 0 then
+	if #q.probes == 0 and #q.actions == 0 and not q.watch then
 		queue.state = "none"
 		return queue
 	end
@@ -296,6 +296,18 @@ function ns.startRun(approval)
 	for _, s in ipairs(STATUSES) do
 		rec.counts[s] = 0
 	end
+	if q.watch then
+		-- The record is filled until the session ends, so the reload that saves the run saves the watch too.
+		if ns.Watch then
+			rec.watch = ns.Watch.start(q.watch)
+			say("The party-signals watch is on until the next /reload. It stores counts and spell ids only.")
+		else
+			local line = "Watch.lua is not loaded. Restart the game client: a /reload does not load a new file."
+			rec.watch = { error = line }
+			rec.problems = { line }
+			say(line)
+		end
+	end
 	local sandbox = {}
 	if db.settings.redact then
 		sandbox.redact = Redact.build(Redact.collect())
@@ -450,6 +462,11 @@ local function show()
 			end
 		end
 	end
+	if q.watch then
+		for line in (ns.PanelModel.watchText(q.watch) .. "\n"):gmatch("([^\n]*)\n") do
+			say(plain(line))
+		end
+	end
 	for _, a in ipairs(q.actions) do
 		local args, why = ns.Actions.validate(a)
 		say(
@@ -487,6 +504,10 @@ function COMMANDS.status()
 				tostring(last.slowest.ms or "-")
 			)
 		)
+		local watching = ns.Watch and ns.Watch.summary(last.watch)
+		if watching then
+			say(plain(watching))
+		end
 	end
 end
 COMMANDS.show = show

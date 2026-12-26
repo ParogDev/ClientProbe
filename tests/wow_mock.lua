@@ -11,6 +11,7 @@ local FILES = {
 	"QueueFile.lua",
 	"PanelModel.lua",
 	"Actions.lua",
+	"Watch.lua",
 	"Core.lua",
 }
 
@@ -18,6 +19,12 @@ local function newFrame()
 	local f = { _events = {} }
 	function f:RegisterEvent(e)
 		self._events[e] = true
+	end
+	function f:RegisterUnitEvent(e, ...)
+		self._events[e] = { ... }
+	end
+	function f:UnregisterAllEvents()
+		self._events = {}
 	end
 	function f:SetScript(k, fn)
 		self["_" .. k] = fn

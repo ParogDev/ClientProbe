@@ -17,6 +17,7 @@ Sandbox.lua
 QueueFile.lua
 PanelModel.lua
 Actions.lua
+Watch.lua
 Panel.lua
 Core.lua
 Queue.lua
