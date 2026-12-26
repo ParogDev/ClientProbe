@@ -57,6 +57,14 @@ Limits you should know about:
 
 Results live in `WTF\Account\<ACCOUNT>\SavedVariables\ClientProbe.lua`. `python cprobe.py read` prints them as JSON by queue id without running the file. The file keeps at most 5 runs and drops the oldest. Secret values (Forever hides many values in instances and combat) are stored as markers, never as the value. Test that path in town with `/console addonChatRestrictionsForced 1`, and `0` to turn it off.
 
+## The party-signals watch
+
+Forever hides most of what an addon can read about other players while you fight. Which reads stay open is not written down anywhere, so it has to be measured. A queue can ask for the watch with `watch = { spells = { ... } }`. The panel shows the request beside the probes, and it starts with the same Run click.
+
+The watch is part of the addon, not code from the queue. Until the next reload it counts, for `party1` to `party4`, whether their buffs, cast bars and cast events can be read or arrive secret, in and out of combat and by place (world, dungeon, raid). For the spell ids the queue names it also records the client's own verdict (`C_Secrets`). It looks at whispers and party chat only to count whether the text and the sender arrived secret.
+
+It stores counts, true or false, and spell ids. It never stores a name, a GUID or a word of chat, and it sends nothing. The counts are in the run, under `watch`.
+
 ## Development
 
 `busted` tests cover the sandbox (one test per denylist row), the serialiser's caps and cycles, redaction, queue checks and the fingerprint. Python `unittest` tests in `tools/tests` cover `cprobe.py` (the Queue.lua shape, including code before or after the table, a second assignment and calls inside the literal) and `gen_allow.py --check`. CI runs luacheck, busted, stylua and those tests on every push. On every pull request and every Monday, the `allowlist` workflow fetches the client's current API lists and runs `gen_allow.py --check`: it fails when a name the allowlist, the addon's code or the `LLM.md` example uses is gone, and lists new read functions in the job summary for a person to review. Regenerate the allowlist with:

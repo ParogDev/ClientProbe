@@ -75,8 +75,9 @@ ns.queue = {
 | `preload` | `items` and `spells`, lists of ids. The addon asks the client for their data and waits up to 5 s. |
 | `probes` | Required, at most 50. Each has `id` (unique), `label` (at most 80 characters, plain words) and `code` (at most 8 KiB). The chunk's `return` values are the result. |
 | `actions` | At most 5 requests for buttons from the action menu below. Each is `{ action = "<name>", args = { ... }, reason = "<one line, at most 120 characters>" }`. |
+| `watch` | `{ spells = { <spell ids> } }`, at most 40 ids. Starts the party-signals watch below. |
 
-The player approves the canonical text of a queue: probe ids, labels and code, plus action requests. If you send the same probes again with a new `id`, they run without a new approval.
+The player approves the canonical text of a queue: probe ids, labels and code, plus action requests and the watch request. If you send the same probes again with a new `id`, they run without a new approval.
 
 ## The action menu
 
@@ -91,13 +92,34 @@ An action request puts a button on the panel. It never runs by itself: the playe
 
 The panel always shows Reload, secret test mode and Screenshot, so ask for those only when you want to say why. An unknown action or a wrong argument does not refuse the queue: that request's row says what is wrong, and nothing else changes.
 
+## The party-signals watch
+
+A probe runs once, at load, and cannot register an event. For the question "what can an addon read about party members in a fight", ask for the watch: `watch = { spells = { 12042, 10060 } }`. It is addon code with a fixed output, so nothing you write runs in combat. It starts when the run starts and counts until the next reload, which is also what saves it. Tell the player to play the fight you care about, then /reload.
+
+The run holds it under `watch`:
+
+| Field | Meaning |
+|---|---|
+| `spells` | The ids you asked about. |
+| `secrecy[id]` | `aura`, `cast`, `cooldown`: the client's level for that spell as text, `"0"` never secret, `"1"` always, `"2"` in some contexts. |
+| `contexts[place]` | One table per place: `world`, `party` (a dungeon), `raid`, `pvp`, `arena`, `scenario`, each also with `+combat`. |
+| `contexts[place].n` | Tallies. The key says what was read and how it arrived, for example `auraData.spellId.secret = 14` or `ev.SUCCEEDED.spellID.number = 3`. `samples` is how many passes were taken there. |
+| `contexts[place].cast`, `.auraData`, `.auraEvent` | Spell ids that arrived readable there, with counts: from cast events and cast bars, from a unit's buff list, and from `UNIT_AURA`. At most 60 ids each. |
+| `errors[function]` | The first error a client function raised, by function name. |
+| `error` | Set when the watch stopped itself on an error in its own code. |
+| `samples`, `startedAt`, `lastSampleAt` | How much it saw. |
+
+Tally keys: `auraIds.*` (the buff list of a unit: `table`, `secret`, `count.number`, `item.number`), `auraData.<field>.<kind>` (one buff's fields), `bySpell.*` (a buff asked for by spell id; `nil` there means absent or withheld, and `spell.<id>.auraSecret.true` in the same place says withheld), `casting.spellID.*` and `channel.spellID.*` (the cast bar), `ev.SUCCEEDED.*`, `ev.START.*`, `ev.CHANNEL_START.*`, `ev.AURA.*` (events), `chat.WHISPER.*`, `chat.PARTY.*` (text, sender and guid by kind, `senderInParty`), and `chatLockdown`, `restrictions`, `aurasSecret` (the client's own flags at each pass). A place with no samples was not visited: that is "not measured", not "secret".
+
+The watch stores no names and no chat text, so there is nothing to redact. A run whose `watch` holds only `error = "Watch.lua is not loaded..."` means the player updated the addon without restarting the client.
+
 ## What a probe can call
 
 The probe runs in its own environment. It gets the Lua base functions, copies of `string`, `table`, `math` and `bit`, `date`, `time`, `GetTime`, `debugprofilestop`, `issecretvalue`, `Enum` (as copies) and global constants such as global strings. Client functions come from an allowlist of read functions (`Data/Allow.lua`, generated from the client's API list). Anything else that exists raises `blocked: <name> is not on the read allowlist`. `print` goes into the probe's `log`, not the chat frame.
 
 ## Results format
 
-`ClientProbeDB.runs` is a list, oldest first, at most 5 runs. One run has `queueId`, `fingerprint`, `startedAt`, `finishedAt`, `approval` (`clicked` or `unchanged`), `redacted`, `restrictions`, `counts`, `slowest`, `ignoredFields`, `problems` and `probes`. One probe result has `id`, `label`, `status`, `ms`, `n` (how many values the chunk returned), `values`, and when they apply `error`, `log`, `truncated` and `problems`.
+`ClientProbeDB.runs` is a list, oldest first, at most 5 runs. One run has `queueId`, `fingerprint`, `startedAt`, `finishedAt`, `approval` (`clicked` or `unchanged`), `redacted`, `restrictions`, `counts`, `slowest`, `ignoredFields`, `problems`, `probes` and, when the queue asked for it, `watch`. One probe result has `id`, `label`, `status`, `ms`, `n` (how many values the chunk returned), `values`, and when they apply `error`, `log`, `truncated` and `problems`.
 
 | Status | Meaning |
 |---|---|
