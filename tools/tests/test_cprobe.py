@@ -168,6 +168,13 @@ class Rules(unittest.TestCase):
         self.assertIn("positive whole", self.errors("\tpreload = { items = { 0 } },\n\tprobes = {},")[0])
         self.assertIn("ack", self.errors('\tack = { "bad id" },\n\tprobes = {},')[0])
 
+    def test_watch(self):
+        self.assertEqual(self.errors("\twatch = { spells = { 12042, 10060 } },\n\tprobes = {},"), [])
+        self.assertIn("watch must be", self.errors("\twatch = 1,\n\tprobes = {},")[0])
+        self.assertIn("positive whole", self.errors("\twatch = { spells = { 1.5 } },\n\tprobes = {},")[0])
+        many = ", ".join(str(i) for i in range(1, 42))
+        self.assertIn("the most is 40", self.errors("\twatch = { spells = { " + many + " } },\n\tprobes = {},")[0])
+
     def test_action_args(self):
         e = self.errors('\tprobes = {},\n\tactions = { { action = "open-panel", args = { { 1 } } } },')
         self.assertIn("args holds only", e[0])
